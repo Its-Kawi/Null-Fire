@@ -533,7 +533,7 @@ local function startGame(gameExpected)
 	activeField = f
 
 	local connection = run.RenderStepped:Connect(function(delta)
-		if bridge[6] ~= true then
+		if not bridge[6] or type(bridge[2]) ~= "boolean" then
 			releaseAll(f, lanes)
 			return
 		end
@@ -653,7 +653,7 @@ local function startGame(gameExpected)
 		while connection.Connected do
 			scanNotes()
 			wait()
-			bridge[5] = bridge[5] or #pending > 0
+			bridge[5] = type(bridge[2]) == "boolean" and (bridge[5] or #pending > 0)
 		end
 
 		bridge[5] = false
