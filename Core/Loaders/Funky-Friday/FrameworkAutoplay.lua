@@ -35,20 +35,19 @@ local defaults = {
 	[3] = { },					-- [POST] KPS per lane
 	[4] = 0,					-- [POST] KPS
 	[5] = false,				-- [POST] Playing
-	
+
 	[6] = true,					-- [READ] Auto play
 	[7] = false,				-- [READ] Copy enemy notes
-	[8] = 0,					-- [READ] Hit offset
-	[9] = false,				-- [READ] KeyPress mode
-	[10] = { },					-- [READ] Keycodes
-	[11] = 0,					-- [READ] KPS limit per lane
-	[12] = 0,					-- [READ] KPS limit
-	[13] = 0.05,				-- [READ] Holding time
-	[14] = 0,					-- [READ] Random holding time
-	[15] = false,				-- [READ] Spray
-	[16] = 0,					-- [READ] Perfect Sick
-	[17] = { 100, 0, 0, 0, 0 },	-- [READ] Chances
-	[18] = 0.05,				-- [READ] Unfair range
+	[8] = false,				-- [READ] KeyPress mode
+	[9] = { },					-- [READ] Keycodes
+	[10] = 0,					-- [READ] KPS limit per lane
+	[11] = 0,					-- [READ] KPS limit
+	[12] = 0.05,				-- [READ] Holding time
+	[13] = 0,					-- [READ] Random holding time
+	[14] = false,				-- [READ] Spray
+	[15] = 0,					-- [READ] Perfect Sick
+	[16] = { 100, 0, 0, 0, 0 },	-- [READ] Chances
+	[17] = 0.05,				-- [READ] Unfair range
 }
 
 for i, v in defaults do
@@ -58,8 +57,8 @@ for i, v in defaults do
 end
 
 for i = 1, MAX_LANES do
-	if bridge[10][i] == nil then
-		bridge[10][i] = 0x41
+	if bridge[9][i] == nil then
+		bridge[9][i] = 0x41
 	end
 
 	if bridge[3][i] == nil then
@@ -124,10 +123,13 @@ end)
 
 local framework = g.Client
 local handler = framework and framework.VSRG and framework.VSRG.GameHandler
+local settings = framework and framework.SettingsHandler and framework.SettingsHandler.Settings
+
 while not framework or not handler do
 	wait()
 	framework = g.Client
 	handler = framework and framework.VSRG and framework.VSRG.GameHandler
+	settings = framework and framework.SettingsHandler and framework.SettingsHandler.Settings
 end
 
 local ignored = {
@@ -151,7 +153,7 @@ local function num(v, d)
 	return tonumber(v) or d
 end
 
-local current = bridge[17]
+local current = bridge[16]
 local function makeRoller()
 	local weights = { }
 	local total = 0
@@ -205,24 +207,24 @@ local function getWindow(rating)
 	if rating == 5 then
 		return 0
 	end
-	
+
 	local myWindow
-	if not bridge[15] then
+	if not bridge[14] then
 		myWindow = fixedWindows[rating]
 	else
 		local window = windows[rating]
 		myWindow = random() * (window[2] - window[1]) + window[1]
 	end
-	
+
 	if rating == 1 then
-		local psick = bridge[16]
+		local psick = bridge[15]
 		local recalc = psick <= 1 and lerp(fixedWindows[rating], 0, psick) or lerp(0, -0.49, psick - 1)
-		
+
 		if recalc < myWindow then
 			myWindow = recalc
 		end
 	end
-	
+
 	return myWindow
 end
 
@@ -350,14 +352,14 @@ end
 local activePress = pressHitMode
 
 local function refreshInputDispatch()
-	local keyMode = bridge[9] == true
+	local keyMode = bridge[8] == true
 		and type(keypress) == "function"
 		and type(keyrelease) == "function"
 		and not menuOpen
 		and not textFocused
 		and windowFocused
 
-	local bindings = bridge[10]
+	local bindings = bridge[9]
 	for lane = 1, MAX_LANES do
 		laneKeyCache[lane] = bindings[lane]
 	end
@@ -526,7 +528,7 @@ local function startGame(gameExpected)
 		laneHits[lane] = newQueue()
 		bridge[3][lane] = 0
 	end
-	
+
 	bridge[4] = 0
 	activeField = f
 
@@ -543,12 +545,12 @@ local function startGame(gameExpected)
 		end
 
 		local now = clock()
-		local hitOffset = num(bridge[8], 0)
-		local laneLimit = max(0, num(bridge[11], 0))
-		local globalLimit = max(0, num(bridge[12], 0))
-		local hold = max(0, num(bridge[13], 0.1))
-		local randomHold = max(0, num(bridge[14], 0))
-		
+		local hitOffset = num(settings.HitboxOffset, 0)
+		local laneLimit = max(0, num(bridge[10], 0))
+		local globalLimit = max(0, num(bridge[11], 0))
+		local hold = max(0, num(bridge[12], 0.1))
+		local randomHold = max(0, num(bridge[13], 0))
+
 		refreshInputDispatch()
 		refreshRate(now, lanes)
 
@@ -562,7 +564,7 @@ local function startGame(gameExpected)
 
 		if #pending > 0 then
 			sort(pending, lessNote)
-			
+
 			local pendingCount = #pending
 			local remaining = total - index + 1
 			local merged = create(remaining + pendingCount)
@@ -600,8 +602,8 @@ local function startGame(gameExpected)
 			index = 1
 			pending = { }
 		end
-		
-		local unfair = bridge[18]
+
+		local unfair = bridge[17]
 		while index <= total do
 			local note = notes[index]
 			local lane = note[2]
@@ -614,14 +616,14 @@ local function startGame(gameExpected)
 				if rawDistance - hitOffset > note[4] * rate + (unfair / rate) then
 					break
 				end
-				
+
 				if not updateRate(lane, laneLimit, globalLimit) then
 					break
 				end
-				
+
 				local distance = rawDistance / rate
 				local pressTime = unfair > 0 and now + distance - note[4] or now
-				
+
 				if laneStates[lane] then
 					releaseLane(f, lane, pressTime)
 					laneStates[lane] = false
@@ -647,13 +649,13 @@ local function startGame(gameExpected)
 
 	spawn(function()
 		bridge[5] = false
-		
+
 		while connection.Connected do
 			scanNotes()
 			wait()
 			bridge[5] = bridge[5] or #pending > 0
 		end
-		
+
 		bridge[5] = false
 	end)
 end
@@ -690,5 +692,3 @@ spawn(function()
 	while bridge[2] ~= 1 do wait(0.05) end
 	bridge[2] = true
 end)
-
-print("READY")
