@@ -1,1 +1,694 @@
+local r = (getfenv().getrenv or getfenv)()
+local g = r._G
 
+local bridgeOrigin = ...
+local bridge
+
+if type(bridge) ~= "table" then
+	bridge = type(g.AutoPlayerBridge) == "table" and g.AutoPlayerBridge
+end
+
+if g.__AutoPlayerLoaded then
+	if type(bridgeOrigin) == "table" and type(bridge) == "table" then
+		for i, v in bridgeOrigin do
+			bridge[i] = v
+			bridgeOrigin[i] = nil
+		end
+
+		setmetatable(bridgeOrigin, {
+			__index = bridge,
+			__newindex = bridge
+		})
+	end
+
+	return
+end
+
+g.__AutoPlayerLoaded = true
+bridge = bridge or { }
+
+local MAX_LANES = 16
+
+local defaults = {
+	[1] = false,				-- [POST] Ready
+	[2] = false,				-- [BOTH] Connection test
+	[3] = { },					-- [POST] KPS per lane
+	[4] = 0,					-- [POST] KPS
+	[5] = false,				-- [POST] Playing
+	
+	[6] = true,					-- [READ] Auto play
+	[7] = false,				-- [READ] Copy enemy notes
+	[8] = 0,					-- [READ] Hit offset
+	[9] = false,				-- [READ] KeyPress mode
+	[10] = { },					-- [READ] Keycodes
+	[11] = 0,					-- [READ] KPS limit per lane
+	[12] = 0,					-- [READ] KPS limit
+	[13] = 0.05,				-- [READ] Holding time
+	[14] = 0,					-- [READ] Random holding time
+	[15] = false,				-- [READ] Spray
+	[16] = 0,					-- [READ] Perfect Sick
+	[17] = { 100, 0, 0, 0, 0 },	-- [READ] Chances
+	[18] = 0.05,				-- [READ] Unfair range
+}
+
+for i, v in defaults do
+	if bridge[i] == nil then
+		bridge[i] = v
+	end
+end
+
+for i = 1, MAX_LANES do
+	if bridge[10][i] == nil then
+		bridge[10][i] = 0x41
+	end
+
+	if bridge[3][i] == nil then
+		bridge[3][i] = 0
+	end
+end
+
+g.AutoPlayerBridge = bridge
+
+local run = game:GetService("RunService")
+local uis = game:GetService("UserInputService")
+local gui = game:GetService("GuiService")
+
+local wait = task.wait
+local spawn = task.spawn
+local clock = os.clock
+local random = math.random
+local max = math.max
+local min = math.min
+local abs = math.abs
+local tonumber = tonumber
+local type = type
+local next = next
+local sort = table.sort
+local lower = string.lower
+local create = table.create
+
+local keypress = r.keypress or r.key_press
+local keyrelease = r.keyrelease or r.key_release
+local isrbxactive = r.isrbxactive or r.is_rbx_active
+
+local menuOpen = gui.MenuIsOpen
+local textFocused = uis:GetFocusedTextBox() ~= nil
+local windowFocused = true
+if isrbxactive then
+	windowFocused = isrbxactive()
+end
+
+uis.WindowFocused:Connect(function()
+	windowFocused = true
+end)
+
+uis.WindowFocusReleased:Connect(function()
+	windowFocused = false
+end)
+
+uis.TextBoxFocused:Connect(function()
+	textFocused = true
+end)
+
+uis.TextBoxFocusReleased:Connect(function()
+	textFocused = false
+end)
+
+gui.MenuOpened:Connect(function()
+	menuOpen = true
+end)
+
+gui.MenuClosed:Connect(function()
+	menuOpen = false
+end)
+
+local framework = g.Client
+local handler = framework and framework.VSRG and framework.VSRG.GameHandler
+while not framework or not handler do
+	wait()
+	framework = g.Client
+	handler = framework and framework.VSRG and framework.VSRG.GameHandler
+end
+
+local ignored = {
+	mechanic = true,
+	death = true,
+	poison = true,
+	["pea note"] = true,
+}
+
+local windows = {
+	{ -0.025, 0.045 },
+	{ 0.055, 0.9 },
+	{ 0.105, 0.14 },
+	{ 0.155, 0.19 },
+}
+
+local fixedWindows = { 0.049, 0.099, 0.149, 0.199 }
+local defaultsWeights = { 100, 0, 0, 0, 0 }
+
+local function num(v, d)
+	return tonumber(v) or d
+end
+
+local current = bridge[17]
+local function makeRoller()
+	local weights = { }
+	local total = 0
+
+	local function refresh()
+		local changed = false
+		local sum = 0
+
+		for i = 1, 5 do
+			local weight = max(0, num(current[i], 0))
+			if weight ~= weights[i] then
+				changed = true
+				weights[i] = weight
+			end
+
+			sum += weight
+		end
+
+		if changed then
+			total = sum
+		end
+	end
+
+	refresh()
+	return function()
+		refresh()
+
+		if total <= 0 then
+			return 1
+		end
+
+		local roll = random() * total
+		local sum = 0
+
+		for i = 1, 5 do
+			sum += weights[i]
+			if roll <= sum then
+				return i
+			end
+		end
+
+		return 1
+	end
+end
+
+local function lerp(a, b, t)
+	return a + (b - a) * t
+end
+
+local function getWindow(rating)
+	if rating == 5 then
+		return 0
+	end
+	
+	local myWindow
+	if not bridge[15] then
+		myWindow = fixedWindows[rating]
+	else
+		local window = windows[rating]
+		myWindow = random() * (window[2] - window[1]) + window[1]
+	end
+	
+	if rating == 1 then
+		local psick = bridge[16]
+		local recalc = psick <= 1 and lerp(fixedWindows[rating], 0, psick) or lerp(0, -0.49, psick - 1)
+		
+		if recalc < myWindow then
+			myWindow = recalc
+		end
+	end
+	
+	return myWindow
+end
+
+local function getGameData(field, game)
+	local games = handler.Games
+	if not games then
+		return nil
+	end
+
+	local fallback
+	for _, data in games do
+		if type(data) == "table" and data.Notes then
+			if data.Field == field or data.Game == game then
+				return data
+			end
+
+			fallback = fallback or data
+		end
+	end
+
+	return fallback
+end
+
+local function newQueue()
+	return { data = { }, first = 1, last = 0 }
+end
+
+local function queueSize(q)
+	return q.last - q.first + 1
+end
+
+local function prune(q, now)
+	local data = q.data
+	local first = q.first
+	local last = q.last
+
+	while first <= last and now - data[first] >= 1 do
+		data[first] = nil
+		first += 1
+	end
+
+	if first > last then
+		q.first = 1
+		q.last = 0
+	elseif first > 128 then
+		local count = 0
+		for i = first, last do
+			count += 1
+			data[count] = data[i]
+		end
+
+		for i = count + 1, last do
+			data[i] = nil
+		end
+
+		q.first = 1
+		q.last = count
+	else
+		q.first = first
+	end
+end
+
+local globalHits = newQueue()
+local laneHits = { }
+for lane = 1, MAX_LANES do
+	laneHits[lane] = newQueue()
+end
+
+local function updateRate(lane, laneLimit, globalLimit)
+	local globalCount = queueSize(globalHits)
+	local laneCount = queueSize(laneHits[lane])
+	return not (laneLimit > 0 and laneCount >= laneLimit) and not (globalLimit > 0 and globalCount >= globalLimit)
+end
+
+local function recordHit(lane, now)
+	local gq = globalHits
+	gq.last += 1
+	gq.data[gq.last] = now
+
+	local q = laneHits[lane]
+	q.last += 1
+	q.data[q.last] = now
+
+	bridge[4] = queueSize(gq)
+	bridge[3][lane] = queueSize(q)
+end
+
+local function refreshRate(now, lanes)
+	prune(globalHits, now)
+	bridge[4] = queueSize(globalHits)
+
+	for lane = 1, lanes do
+		local q = laneHits[lane]
+		prune(q, now)
+		bridge[3][lane] = queueSize(q)
+	end
+end
+
+local function hitLane(f, lane, state, when)
+	f:HitLane(lane, state, when or clock())
+end
+
+local laneModes = { }
+local laneKeys = { }
+local laneKeyCache = { }
+local laneStates = { }
+
+local function pressHitMode(f, lane, now)
+	hitLane(f, lane, true, now)
+	laneModes[lane] = 2
+end
+
+local function pressKeyMode(f, lane, now)
+	local key = laneKeyCache[lane]
+	if key == nil or key == 0 then
+		pressHitMode(f, lane, now)
+		return
+	end
+
+	keypress(key)
+	laneModes[lane] = 1
+	laneKeys[lane] = key
+end
+
+local activePress = pressHitMode
+
+local function refreshInputDispatch()
+	local keyMode = bridge[9] == true
+		and type(keypress) == "function"
+		and type(keyrelease) == "function"
+		and not menuOpen
+		and not textFocused
+		and windowFocused
+
+	local bindings = bridge[10]
+	for lane = 1, MAX_LANES do
+		laneKeyCache[lane] = bindings[lane]
+	end
+
+	activePress = keyMode and pressKeyMode or pressHitMode
+end
+
+local function releaseLane(f, lane, now)
+	local mode = laneModes[lane]
+	if mode == 1 then
+		keyrelease(laneKeys[lane])
+	elseif mode == 2 then
+		hitLane(f, lane, false, now)
+	end
+
+	laneModes[lane] = nil
+	laneKeys[lane] = nil
+end
+
+local function releaseAll(f, lanes)
+	local now = clock()
+	for lane = 1, lanes do
+		if laneStates[lane] then
+			hitLane(f, lane, false, now)
+			laneStates[lane] = false
+			laneModes[lane] = nil
+			laneKeys[lane] = nil
+		end
+	end
+end
+
+local function lessNote(a, b)
+	if a[1] == b[1] then
+		return a[2] < b[2]
+	end
+	return a[1] < b[1]
+end
+
+local lastConnection
+local activeField
+
+local function startGame(gameExpected)
+	if lastConnection then
+		releaseAll(activeField, MAX_LANES)
+		lastConnection:Disconnect()
+		lastConnection = nil
+	end
+
+	local f = handler.Field
+	if not f or f.Game ~= gameExpected then
+		return
+	end
+
+	local game = f.Game
+
+	local notes = { }
+	local pending = { }
+	local seen = { }
+	local roller = makeRoller()
+	local configs
+	local ignoredTypes = { }
+
+	local function isIgnoredType(noteType)
+		local key = noteType
+		local cached = ignoredTypes[key or false]
+		if cached ~= nil then
+			return cached
+		end
+
+		local numericType = tonumber(noteType)
+		local bad = numericType ~= nil and numericType >= 18 and numericType <= 30
+
+		if not bad then
+			local noteData = configs and configs[tostring(noteType)]
+			local noteName = lower(tostring(noteData and (noteData.Name or noteData.Type) or ""))
+			local typeName = lower(tostring(noteData and noteData.Type or ""))
+			bad = ignored[noteName] == true or ignored[typeName] == true
+		end
+
+		ignoredTypes[key or false] = bad
+		return bad
+	end
+
+	local function addNote(note)
+		if seen[note] then
+			return
+		end
+
+		local time = tonumber(note.Time)
+		if time == nil then
+			return
+		end
+
+		local field = note.Field
+		local side = f.Team
+		if field == nil or side == nil then
+			return
+		end
+
+		if note.Variant then
+			seen[note] = true
+			return
+		end
+
+		local copyEnemy = bridge[7] == true
+		local mine = field == side or field == "All"
+		local enemy = copyEnemy and field ~= side and field ~= "All"
+		if not (mine or enemy) or isIgnoredType(note.Type) then
+			seen[note] = true
+			return
+		end
+
+		local lane = tonumber(note.Direction or note.RawDirection)
+		if lane == nil or lane < 1 or lane > MAX_LANES or lane % 1 ~= 0 then
+			return
+		end
+
+		seen[note] = true
+
+		local rating = roller()
+		local window = getWindow(rating)
+		pending[#pending + 1] = {
+			time,
+			lane,
+			max(0, num(note.Length, 0)),
+			window,
+			rating,
+			note,
+		}
+	end
+
+	local function scanNotes()
+		local data = getGameData(f, game)
+		if not data or not data.Notes then
+			return
+		end
+
+		local newConfigs = data.NoteConfigs and data.NoteConfigs.NoteData
+		if newConfigs ~= configs then
+			configs = newConfigs
+			ignoredTypes = { }
+		end
+
+		for _, note in data.Notes do
+			addNote(note)
+		end
+	end
+
+	scanNotes()
+	sort(pending, lessNote)
+	notes = pending
+	pending = { }
+
+	local total = #notes
+	local index = 1
+	local lanes = MAX_LANES
+
+	laneStates = { }
+	laneModes = { }
+	laneKeys = { }
+	globalHits = newQueue()
+	laneHits = { }
+
+	for lane = 1, MAX_LANES do
+		laneStates[lane] = false
+		laneHits[lane] = newQueue()
+		bridge[3][lane] = 0
+	end
+	
+	bridge[4] = 0
+	activeField = f
+
+	local connection = run.RenderStepped:Connect(function(delta)
+		if bridge[6] ~= true then
+			releaseAll(f, lanes)
+			return
+		end
+
+		local songTime = num(game.TimePosition, 0)
+		local rate = num(game.AdjustedPlayback or game.PlaybackSpeed, 1)
+		if rate <= 0 then
+			rate = 1
+		end
+
+		local now = clock()
+		local hitOffset = num(bridge[8], 0)
+		local laneLimit = max(0, num(bridge[11], 0))
+		local globalLimit = max(0, num(bridge[12], 0))
+		local hold = max(0, num(bridge[13], 0.1))
+		local randomHold = max(0, num(bridge[14], 0))
+		
+		refreshInputDispatch()
+		refreshRate(now, lanes)
+
+		for lane = 1, lanes do
+			local state = laneStates[lane]
+			if state and now >= state then
+				releaseLane(f, lane, now)
+				laneStates[lane] = false
+			end
+		end
+
+		if #pending > 0 then
+			sort(pending, lessNote)
+			
+			local pendingCount = #pending
+			local remaining = total - index + 1
+			local merged = create(remaining + pendingCount)
+			local out = 0
+			local i = index
+			local j = 1
+
+			while i <= total and j <= pendingCount do
+				out += 1
+				local currentNote = notes[i]
+
+				if lessNote(pending[j], currentNote) then
+					merged[out] = pending[j]
+					j += 1
+				else
+					merged[out] = currentNote
+					i += 1
+				end
+			end
+
+			while i <= total do
+				out += 1
+				merged[out] = notes[i]
+				i += 1
+			end
+
+			while j <= pendingCount do
+				out += 1
+				merged[out] = pending[j]
+				j += 1
+			end
+
+			notes = merged
+			total = out
+			index = 1
+			pending = { }
+		end
+		
+		local unfair = bridge[18]
+		while index <= total do
+			local note = notes[index]
+			local lane = note[2]
+			local rating = note[6]
+
+			if rating == 5 then
+				index += 1
+			else
+				local rawDistance = note[1] - songTime
+				if rawDistance - hitOffset > note[4] * rate + (unfair / rate) then
+					break
+				end
+				
+				if not updateRate(lane, laneLimit, globalLimit) then
+					break
+				end
+				
+				local distance = rawDistance / rate
+				local pressTime = unfair > 0 and now + distance - note[4] or now
+				
+				if laneStates[lane] then
+					releaseLane(f, lane, pressTime)
+					laneStates[lane] = false
+				end
+
+				activePress(f, lane, pressTime)
+				recordHit(lane, pressTime)
+
+				local duration = max(0, note[3] + hold + (randomHold > 0 and ((random() * 1.25) - 0.25) * randomHold or 0)) / rate
+				if duration < 0.001 then
+					releaseLane(f, lane, pressTime)
+					laneStates[lane] = false
+				else
+					laneStates[lane] = pressTime + duration
+				end
+
+				index += 1
+			end
+		end
+	end)
+
+	lastConnection = connection
+
+	spawn(function()
+		bridge[5] = false
+		
+		while connection.Connected do
+			scanNotes()
+			wait()
+			bridge[5] = bridge[5] or #pending > 0
+		end
+		
+		bridge[5] = false
+	end)
+end
+
+local trackedGame
+spawn(function()
+	while true do
+		local f = handler.Field
+		local currentGame = f and f.Game
+
+		if currentGame ~= trackedGame then
+			if lastConnection then
+				releaseAll(activeField, MAX_LANES)
+				lastConnection:Disconnect()
+				lastConnection = nil
+				activeField = nil
+			end
+
+			trackedGame = currentGame
+			if currentGame then
+				spawn(startGame, currentGame)
+			end
+		end
+
+		wait(0.01)
+	end
+end)
+
+spawn(function()
+	bridge[1] = true
+
+	while bridge[2] ~= 1 do wait(0.05) end
+	bridge[2] = 2
+	while bridge[2] ~= 1 do wait(0.05) end
+	bridge[2] = true
+end)
+
+print("READY")
