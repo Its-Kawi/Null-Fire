@@ -2,6 +2,10 @@ local r = (getfenv().getrenv or getfenv)()
 local g = r._G
 
 local bridgeOrigin = ...
+warn(bridgeOrigin)
+warn(...)
+warn("lol")
+
 local bridge
 
 if type(bridge) ~= "table" then
