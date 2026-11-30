@@ -608,11 +608,6 @@ local function startGame(gameExpected)
 	local ready = false
 
 	local connection = run.RenderStepped:Connect(function(delta)
-		if not bridge[6] or type(bridge[2]) ~= "boolean" then
-			releaseAll(f, lanes)
-			return
-		end
-
 		local songTime = num(game.TimePosition, 0)
 		local rate = num(game.AdjustedPlayback or game.PlaybackSpeed, 1)
 		if rate <= 0 then
@@ -678,6 +673,11 @@ local function startGame(gameExpected)
 			pending = { }
 			ready = true
 		end
+		
+		if not bridge[6] or type(bridge[2]) ~= "boolean" then
+			releaseAll(f, lanes)
+			return
+		end
 
 		local unfair = bridge[17]
 		while index <= total do
@@ -729,7 +729,9 @@ local function startGame(gameExpected)
 		while connection.Connected do
 			scanNotes()
 			wait()
-			bridge[5] = bridge[5] or type(bridge[2]) == "boolean" and ready
+			
+			local v = bridge[5] or ready
+			bridge[5] = v
 			
 			if bridge[18] then
 				gainScore(5000, activeField)
