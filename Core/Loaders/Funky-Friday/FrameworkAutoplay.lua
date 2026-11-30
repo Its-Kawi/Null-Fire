@@ -7,7 +7,8 @@ g.__AutoPlayerLoaded = true
 local bridgeKey = ...
 local bridge
 
-if type(bridgeKey) == "string" or type(bridgeKey) == "number" then
+local isValidKey = type(bridgeKey) == "string" or type(bridgeKey) == "number"
+if isValidKey then
 	local GITHUB = "https://raw.githubusercontent.com/Its-Kawi/"
 	local util = (getfenv().getgenv or function() return _G end)().QKUtil or (function() local url = GITHUB .. "Utilities/refs/heads/main/Utility/Main.lua" local rf, IF = getfenv().readfile or getfenv().read_file, getfenv().isfile or getfenv().is_file return loadstring(rf and IF and IF("QUtil/Utility.lua") and rf("QUtil/Utility.lua") or getfenv().request and getfenv().request({ Url = url, Method = "GET" }).Body or game:HttpGet(url))() end)()
 	
@@ -38,7 +39,7 @@ local defaults = {
 	[16] = { 100, 0, 0, 0, 0 },	-- [READ] Chances
 	[17] = 0.05,				-- [READ] Unfair range
 	[18] = false,				-- [READ] Score generator
-	[19] = false,				-- [READ] Force Sicks
+	[19] = false,				-- [READ] Force fair ratings
 	[20] = false,				-- [READ] Perfect timings value
 	[21] = false,				-- [READ] Maximum score per hit
 }
@@ -117,14 +118,14 @@ end)
 local framework = g.Client
 local handler = framework and framework.VSRG and framework.VSRG.GameHandler
 local settings = framework and framework.SettingsHandler and framework.SettingsHandler.Settings
-local sick = framework and framework.Configs and framework.Configs.VSRG and framework.Configs.VSRG.Scores and framework.Configs.VSRG.Scores.Default and framework.Configs.VSRG.Scores.Default[1]
+local defaultScores = framework and framework.Configs and framework.Configs.VSRG and framework.Configs.VSRG.Scores and framework.Configs.VSRG.Scores.Default
 
-while not framework or not handler or not sick do
+while not framework or not handler or not defaultScores do
 	wait()
 	framework = g.Client
 	handler = framework and framework.VSRG and framework.VSRG.GameHandler
 	settings = framework and framework.SettingsHandler and framework.SettingsHandler.Settings
-	sick = framework and framework.Configs and framework.Configs.VSRG and framework.Configs.VSRG.Scores and framework.Configs.VSRG.Scores.Default and framework.Configs.VSRG.Scores.Default[1]
+	defaultScores = framework and framework.Configs and framework.Configs.VSRG and framework.Configs.VSRG.Scores and framework.Configs.VSRG.Scores.Default
 end
 
 local scoreCalc = framework.EventAction:Bind("ScoreCalculated")
@@ -136,67 +137,9 @@ local unpack = unpack
 
 local function gainScore(amount, myField)
 	for _, v in scoreCalcOriginals do
-		v(myField, null, sick, amount, 0, 100)
+		v(myField, null, defaultScores[1], amount, 0, 100)
 	end
 end
-
-local function argHook(args)
-	local a = bridge[21]
-	if a or bridge[19] then
-		args[3] = sick
-	end
-	
-	local t = bridge[20]
-	if t then
-		if t == true then
-			t = 0
-		end
-		
-		args[5] = t * 1000
-		args[6] = 100
-	end
-
-	if a then
-		args[4] = 5000
-	end
-	
-	return unpack(args, 1, args.n)
-end
-
-local hooked = setmetatable({ }, {
-	__mode = "k"
-})
-
-local function hookConnection(connection)
-	if hooked[connection] then
-		return
-	end
-
-	local original = connection._fn
-	if type(original) ~= "function" then
-		return
-	end
-
-	hooked[connection] = true
-	insert(scoreCalcOriginals, original)
-
-	connection._fn = function(...)
-		return original(argHook(pack(...)))
-	end
-end
-
-spawn(function()
-	while true do
-		local connection = scoreCalc._handlerListHead
-
-		while connection do
-			hookConnection(connection)
-			connection = connection._next
-		end
-
-		wait(1)
-	end
-end)
 
 local ignored = {
 	mechanic = true,
@@ -293,6 +236,67 @@ local function getWindow(rating)
 
 	return myWindow
 end
+
+local defaultRoller = makeRoller()
+local function argHook(args)
+	local a = bridge[21]
+	local rolled = defaultRoller()
+	
+	if a or bridge[19] then
+		args[3] = defaultScores[rolled]
+	end
+
+	local t = bridge[20]
+	if t then
+		if t == true then
+			t = 0
+		end
+
+		args[5] = (rolled == 5 and 0.3 or rolled == 1 and not bridge[14] and 0 or getWindow(rolled)) * 1000
+		args[6] = rolled ~= 5 and 100 * (rolled / (rolled ^ 1.25)) or 0
+	end
+
+	if a then
+		args[4] = 5000
+	end
+
+	return unpack(args, 1, args.n)
+end
+
+local hooked = setmetatable({ }, {
+	__mode = "k"
+})
+
+local function hookConnection(connection)
+	if hooked[connection] then
+		return
+	end
+
+	local original = connection._fn
+	if type(original) ~= "function" then
+		return
+	end
+
+	hooked[connection] = true
+	insert(scoreCalcOriginals, original)
+
+	connection._fn = function(...)
+		return original(argHook(pack(...)))
+	end
+end
+
+spawn(function()
+	while true do
+		local connection = scoreCalc._handlerListHead
+
+		while connection do
+			hookConnection(connection)
+			connection = connection._next
+		end
+
+		wait(1)
+	end
+end)
 
 local function getGameData(field, game)
 	local games = handler.Games
@@ -762,7 +766,9 @@ end)
 
 spawn(function()
 	bridge[1] = true
-
+	
+	if not isValidKey then return end
+	
 	while bridge[2] ~= 1 do wait(0.05) end
 	bridge[2] = 2
 	while bridge[2] ~= 1 do wait(0.05) end
