@@ -37,7 +37,10 @@ local defaults = {
 	[15] = 0,					-- [READ] Perfect Sick
 	[16] = { 100, 0, 0, 0, 0 },	-- [READ] Chances
 	[17] = 0.05,				-- [READ] Unfair range
-	[18] = false,				-- [POST] Score generator
+	[18] = false,				-- [READ] Score generator
+	[19] = false,				-- [READ] Force Sicks
+	[20] = false,				-- [READ] Perfect timings value
+	[21] = false,				-- [READ] Maximum score per hit
 }
 
 for i, v in defaults do
@@ -123,12 +126,65 @@ while not framework or not handler do
 end
 
 local scoreCalc = framework.EventAction:Bind("ScoreCalculated")
-local sick = { Name = "Sick", Value = 350 }
+local sick = { Name = "Sick", Value = 5000 }
 local null = { }
+local scoreCalcOriginals = { }
+local insert = table.insert
+local pack = table.pack
+local unpack = unpack
 
 local function gainScore(amount, myField)
-	scoreCalc:Fire(myField, null, sick, amount, 0, 100)
+	sick.Value = amount
+	
+	for _, v in scoreCalcOriginals do
+		v(myField, null, sick, amount, 0, 100)
+	end
 end
+
+local function argHook(args)
+	local a = bridge[21]
+	if a or bridge[19] then
+		args[3].Name = "Sick"
+		args[3].Value = 5000
+	end
+	
+	local t = bridge[20]
+	if t then
+		if t == true then
+			t = 0
+		end
+		
+		args[5] = t * 1000
+	end
+
+	if a then
+		args[4] = 5000
+	end
+	
+	return unpack(args, 1, args.n)
+end
+
+spawn(function()
+	warn("HOOKS APPLIED")
+	
+	local connection = scoreCalc._handlerListHead
+	while connection do
+		local original = connection._fn
+		insert(scoreCalcOriginals, original)
+		
+		connection._fn = function(...)
+			return original(argHook(pack(...)))
+		end
+
+		local nextCon = connection._next
+		while not nextCon do
+			nextCon = connection._next
+			wait(1)
+		end
+		
+		connection = nextCon
+	end
+end)
 
 local ignored = {
 	mechanic = true,
