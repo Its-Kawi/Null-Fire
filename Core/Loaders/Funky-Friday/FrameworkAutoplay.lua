@@ -117,14 +117,14 @@ end)
 local framework = g.Client
 local handler = framework and framework.VSRG and framework.VSRG.GameHandler
 local settings = framework and framework.SettingsHandler and framework.SettingsHandler.Settings
-local sick = framework.Configs and framework.Configs.VSRG and framework.Configs.VSRG.Scores and framework.Configs.VSRG.Scores.Default and framework.Configs.VSRG.Scores.Default[1]
+local sick = framework and framework.Configs and framework.Configs.VSRG and framework.Configs.VSRG.Scores and framework.Configs.VSRG.Scores.Default and framework.Configs.VSRG.Scores.Default[1]
 
 while not framework or not handler or not sick do
 	wait()
 	framework = g.Client
 	handler = framework and framework.VSRG and framework.VSRG.GameHandler
 	settings = framework and framework.SettingsHandler and framework.SettingsHandler.Settings
-	sick = framework.Configs and framework.Configs.VSRG and framework.Configs.VSRG.Scores and framework.Configs.VSRG.Scores.Default and framework.Configs.VSRG.Scores.Default[1]
+	sick = framework and framework.Configs and framework.Configs.VSRG and framework.Configs.VSRG.Scores and framework.Configs.VSRG.Scores.Default and framework.Configs.VSRG.Scores.Default[1]
 end
 
 local scoreCalc = framework.EventAction:Bind("ScoreCalculated")
