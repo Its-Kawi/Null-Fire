@@ -1,34 +1,21 @@
 local r = (getfenv().getrenv or getfenv)()
 local g = r._G
 
-local bridgeOrigin = ...
-warn(bridgeOrigin)
-warn(...)
-warn("lol")
+if g.__AutoPlayerLoaded then return end
+g.__AutoPlayerLoaded = true
 
+local bridgeKey = ...
 local bridge
 
-if type(bridge) ~= "table" then
-	bridge = type(g.AutoPlayerBridge) == "table" and g.AutoPlayerBridge
+print(bridgeKey)
+
+if type(bridgeKey) == "string" or type(bridgeKey) == "number" then
+	local GITHUB = "https://raw.githubusercontent.com/Its-Kawi/"
+	local util = (getfenv().getgenv or function() return _G end)().QKUtil or (function() local url = GITHUB .. "Utilities/refs/heads/main/Utility/Main.lua" local rf, IF = getfenv().readfile or getfenv().read_file, getfenv().isfile or getfenv().is_file return loadstring(rf and IF and IF("QUtil/Utility.lua") and rf("QUtil/Utility.lua") or getfenv().request and getfenv().request({ Url = url, Method = "GET" }).Body or game:HttpGet(url))() end)()
+	
+	bridge = util:ActorBridge().new(bridgeKey):AwaitSyncedTable()
 end
 
-if g.__AutoPlayerLoaded then
-	if type(bridgeOrigin) == "table" and type(bridge) == "table" then
-		for i, v in bridgeOrigin do
-			bridge[i] = v
-			bridgeOrigin[i] = nil
-		end
-
-		setmetatable(bridgeOrigin, {
-			__index = bridge,
-			__newindex = bridge
-		})
-	end
-
-	return
-end
-
-g.__AutoPlayerLoaded = true
 bridge = bridge or { }
 
 local MAX_LANES = 16
@@ -55,7 +42,7 @@ local defaults = {
 }
 
 for i, v in defaults do
-	if bridge[i] == nil then
+	if type(bridge[i]) ~= type(v) then
 		bridge[i] = v
 	end
 end
@@ -70,7 +57,7 @@ for i = 1, MAX_LANES do
 	end
 end
 
-g.AutoPlayerBridge = bridge
+bridge[3] = bridge[3] -- fire an update signal
 
 local run = game:GetService("RunService")
 local uis = game:GetService("UserInputService")
@@ -134,6 +121,14 @@ while not framework or not handler do
 	framework = g.Client
 	handler = framework and framework.VSRG and framework.VSRG.GameHandler
 	settings = framework and framework.SettingsHandler and framework.SettingsHandler.Settings
+end
+
+local scoreCalc = framework.EventAction:Bind("ScoreCalculated")
+local sick = { Name = "Sick", Value = 350 }
+local null = { }
+
+local function gainScore(amount, myField)
+	scoreCalc:Fire(myField, null, sick, amount, 0, 100)
 end
 
 local ignored = {
@@ -314,6 +309,7 @@ local function recordHit(lane, now)
 
 	bridge[4] = queueSize(gq)
 	bridge[3][lane] = queueSize(q)
+	bridge[3] = bridge[3] -- fire an update signal
 end
 
 local function refreshRate(now, lanes)
@@ -325,6 +321,8 @@ local function refreshRate(now, lanes)
 		prune(q, now)
 		bridge[3][lane] = queueSize(q)
 	end
+	
+	bridge[3] = bridge[3] -- fire an update signal
 end
 
 local function hitLane(f, lane, state, when)
@@ -658,6 +656,7 @@ local function startGame(gameExpected)
 			scanNotes()
 			wait()
 			bridge[5] = type(bridge[2]) == "boolean" and (bridge[5] or #pending > 0)
+			gainScore(5000, activeField)
 		end
 
 		bridge[5] = false
