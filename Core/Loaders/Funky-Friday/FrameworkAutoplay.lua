@@ -7,7 +7,7 @@ g.__AutoPlayerLoaded = true
 local bridgeKey = ...
 local bridge
 
-print(bridgeKey)
+warn(bridgeKey)
 
 if type(bridgeKey) == "string" or type(bridgeKey) == "number" then
 	local GITHUB = "https://raw.githubusercontent.com/Its-Kawi/"
@@ -689,9 +689,9 @@ end)
 
 spawn(function()
 	while wait(0.2) do
-		print(bridge[1])
-		print(bridge[2])
-		print(bridge[5])
+		warn(bridge[1])
+		warn(bridge[2])
+		warn(bridge[5])
 	end
 end)
 
