@@ -136,7 +136,7 @@ local unpack = unpack
 
 local function gainScore(amount, myField)
 	for _, v in scoreCalcOriginals do
-		v(myField, null, sick, 0, amount, 100)
+		v(myField, null, sick, amount, 0, 100)
 	end
 end
 
@@ -144,7 +144,6 @@ local function argHook(args)
 	local a = bridge[21]
 	if a or bridge[19] then
 		args[3] = sick
-		args[6] = 100
 	end
 	
 	local t = bridge[20]
@@ -153,12 +152,12 @@ local function argHook(args)
 			t = 0
 		end
 		
-		args[4] = t * 1000
+		args[5] = t * 1000
 		args[6] = 100
 	end
 
 	if a then
-		args[5] = 5000
+		args[4] = 5000
 	end
 	
 	return unpack(args, 1, args.n)
@@ -186,9 +185,7 @@ local function hookConnection(connection)
 	end
 end
 
-task.spawn(function()
-	warn("HOOK SCANNER STARTED")
-
+spawn(function()
 	while true do
 		local connection = scoreCalc._handlerListHead
 
