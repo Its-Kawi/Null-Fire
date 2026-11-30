@@ -688,6 +688,14 @@ spawn(function()
 end)
 
 spawn(function()
+	while wait(0.2) do
+		print(bridge[1])
+		print(bridge[2])
+		print(bridge[5])
+	end
+end)
+
+spawn(function()
 	bridge[1] = true
 
 	while bridge[2] ~= 1 do wait(0.05) end
