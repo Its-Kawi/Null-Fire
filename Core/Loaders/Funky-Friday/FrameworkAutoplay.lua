@@ -728,7 +728,7 @@ local function startGame(gameExpected)
 
 		while connection.Connected do
 			scanNotes()
-			wait()
+			wait(0.05)
 			
 			local v = bridge[5] or ready
 			bridge[5] = v
