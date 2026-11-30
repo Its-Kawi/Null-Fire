@@ -7,8 +7,6 @@ g.__AutoPlayerLoaded = true
 local bridgeKey = ...
 local bridge
 
-warn(bridgeKey)
-
 if type(bridgeKey) == "string" or type(bridgeKey) == "number" then
 	local GITHUB = "https://raw.githubusercontent.com/Its-Kawi/"
 	local util = (getfenv().getgenv or function() return _G end)().QKUtil or (function() local url = GITHUB .. "Utilities/refs/heads/main/Utility/Main.lua" local rf, IF = getfenv().readfile or getfenv().read_file, getfenv().isfile or getfenv().is_file return loadstring(rf and IF and IF("QUtil/Utility.lua") and rf("QUtil/Utility.lua") or getfenv().request and getfenv().request({ Url = url, Method = "GET" }).Body or game:HttpGet(url))() end)()
@@ -688,10 +686,12 @@ spawn(function()
 end)
 
 spawn(function()
-	while wait(0.2) do
-		warn(bridge[1])
-		warn(bridge[2])
-		warn(bridge[5])
+	while wait(1) do
+		for i, v in bridge do
+			print(i, "=", v)
+		end
+		
+		warn()
 	end
 end)
 
