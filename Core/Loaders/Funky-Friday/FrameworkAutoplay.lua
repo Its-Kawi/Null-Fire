@@ -144,8 +144,7 @@ end
 local function argHook(args)
 	local a = bridge[21]
 	if a or bridge[19] then
-		args[3].Name = "Sick"
-		args[3].Value = 5000
+		args[3] = sick
 	end
 	
 	local t = bridge[20]
@@ -165,7 +164,7 @@ local function argHook(args)
 end
 
 spawn(function()
-	warn("HOOKS APPLIED")
+	warn("HOOKS APPLIED2")
 	
 	local connection = scoreCalc._handlerListHead
 	while connection do
