@@ -117,16 +117,17 @@ end)
 local framework = g.Client
 local handler = framework and framework.VSRG and framework.VSRG.GameHandler
 local settings = framework and framework.SettingsHandler and framework.SettingsHandler.Settings
+local sick = framework.Configs and framework.Configs.VSRG and framework.Configs.VSRG.Scores and framework.Configs.VSRG.Scores.Default and framework.Configs.VSRG.Scores.Default[1]
 
-while not framework or not handler do
+while not framework or not handler or not sick do
 	wait()
 	framework = g.Client
 	handler = framework and framework.VSRG and framework.VSRG.GameHandler
 	settings = framework and framework.SettingsHandler and framework.SettingsHandler.Settings
+	sick = framework.Configs and framework.Configs.VSRG and framework.Configs.VSRG.Scores and framework.Configs.VSRG.Scores.Default and framework.Configs.VSRG.Scores.Default[1]
 end
 
 local scoreCalc = framework.EventAction:Bind("ScoreCalculated")
-local sick = { Name = "Sick", Value = 5000 }
 local null = { }
 local scoreCalcOriginals = { }
 local insert = table.insert
@@ -137,14 +138,16 @@ local function gainScore(amount, myField)
 	sick.Value = amount
 	
 	for _, v in scoreCalcOriginals do
-		v(myField, null, sick, amount, 0, 100)
+		v(myField, null, sick, 0, amount, 100)
 	end
 end
 
+local http = game:GetService("HttpService")
 local function argHook(args)
 	local a = bridge[21]
 	if a or bridge[19] then
 		args[3] = sick
+		args[6] = 100
 	end
 	
 	local t = bridge[20]
@@ -153,18 +156,19 @@ local function argHook(args)
 			t = 0
 		end
 		
-		args[5] = t * 1000
+		args[4] = t * 1000
+		args[6] = 100
 	end
 
 	if a then
-		args[4] = 5000
+		args[5] = 5000
 	end
 	
 	return unpack(args, 1, args.n)
 end
 
 spawn(function()
-	warn("HOOKS APPLIED2")
+	warn("HOOKS APPLIED 3")
 	
 	local connection = scoreCalc._handlerListHead
 	while connection do
