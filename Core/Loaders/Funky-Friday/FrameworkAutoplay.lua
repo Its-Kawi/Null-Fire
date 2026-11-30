@@ -37,6 +37,7 @@ local defaults = {
 	[15] = 0,					-- [READ] Perfect Sick
 	[16] = { 100, 0, 0, 0, 0 },	-- [READ] Chances
 	[17] = 0.05,				-- [READ] Unfair range
+	[18] = false,				-- [POST] Score generator
 }
 
 for i, v in defaults do
@@ -531,6 +532,8 @@ local function startGame(gameExpected)
 
 	bridge[4] = 0
 	activeField = f
+	
+	local ready = false
 
 	local connection = run.RenderStepped:Connect(function(delta)
 		if not bridge[6] or type(bridge[2]) ~= "boolean" then
@@ -601,6 +604,7 @@ local function startGame(gameExpected)
 			total = out
 			index = 1
 			pending = { }
+			ready = true
 		end
 
 		local unfair = bridge[17]
@@ -653,8 +657,11 @@ local function startGame(gameExpected)
 		while connection.Connected do
 			scanNotes()
 			wait()
-			bridge[5] = type(bridge[2]) == "boolean" and (bridge[5] or #pending > 0)
-			gainScore(5000, activeField)
+			bridge[5] = bridge[5] or type(bridge[2]) == "boolean" and ready
+			
+			if bridge[18] then
+				gainScore(5000, activeField)
+			end
 		end
 
 		bridge[5] = false
@@ -682,16 +689,6 @@ spawn(function()
 		end
 
 		wait(0.01)
-	end
-end)
-
-spawn(function()
-	while wait(1) do
-		for i, v in bridge do
-			print(i, "=", v)
-		end
-		
-		warn()
 	end
 end)
 
