@@ -135,14 +135,11 @@ local pack = table.pack
 local unpack = unpack
 
 local function gainScore(amount, myField)
-	sick.Value = amount
-	
 	for _, v in scoreCalcOriginals do
 		v(myField, null, sick, 0, amount, 100)
 	end
 end
 
-local http = game:GetService("HttpService")
 local function argHook(args)
 	local a = bridge[21]
 	if a or bridge[19] then
@@ -167,25 +164,40 @@ local function argHook(args)
 	return unpack(args, 1, args.n)
 end
 
-spawn(function()
-	warn("HOOKS APPLIED 3")
-	
-	local connection = scoreCalc._handlerListHead
-	while connection do
-		local original = connection._fn
-		insert(scoreCalcOriginals, original)
-		
-		connection._fn = function(...)
-			return original(argHook(pack(...)))
+local hooked = setmetatable({ }, {
+	__mode = "k"
+})
+
+local function hookConnection(connection)
+	if hooked[connection] then
+		return
+	end
+
+	local original = connection._fn
+	if type(original) ~= "function" then
+		return
+	end
+
+	hooked[connection] = true
+	insert(scoreCalcOriginals, original)
+
+	connection._fn = function(...)
+		return original(argHook(pack(...)))
+	end
+end
+
+task.spawn(function()
+	warn("HOOK SCANNER STARTED")
+
+	while true do
+		local connection = scoreCalc._handlerListHead
+
+		while connection do
+			hookConnection(connection)
+			connection = connection._next
 		end
 
-		local nextCon = connection._next
-		while not nextCon do
-			nextCon = connection._next
-			wait(1)
-		end
-		
-		connection = nextCon
+		wait(1)
 	end
 end)
 
