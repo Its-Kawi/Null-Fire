@@ -1,4 +1,4 @@
-print("I find myself cute, ngl")
+print("I am alone, but I've decided that I'm alone forever")
 
 local r = (getfenv().getrenv or getfenv)()
 local g = r._G
@@ -262,18 +262,18 @@ local function argHook(args)
 		local ms = 300
 		if rolled ~= 5 then
 			local window = windows[rolled]
-			local range = window[2] - window[1]
+			local range = (window[2] - window[1] + 0.05) * 1000
 			local current = args[6]
 			
 			if rolled == 1 then
 				range *= 2
 				current %= range
-				current -= current / 2
+				current -= range / 2
 			else
 				current %= range
 			end
 			
-			current += window[1]
+			current += (window[2] * 1000) - (range / 2)
 			ms = current
 		end
 
