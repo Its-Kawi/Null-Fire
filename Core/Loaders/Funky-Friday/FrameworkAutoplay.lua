@@ -226,14 +226,14 @@ local function getWindow(rating, hookedMode)
 		myWindow = random() * (window[2] - window[1]) + window[1]
 		
 		if hookedMode then
-			local target = lerp(0.4, -0.4, (bridge[11] == 0 and 0 or kps / bridge[11]) * (1 - random() ^ 2))
+			local target = lerp(0.4, -0.4, bridge[11] == 0 and random() ^ 2.5 or (kps / bridge[11]) * (1 - random() ^ 2))
 			myWindow = lerp(myWindow, target, random() ^ 2)
 		end
 	end
 
 	if rating == 1 then
 		local psick = bridge[15]
-		local recalc = psick <= 1 and lerp(fixedWindows[rating], 0, psick) or lerp(0, -0.49, psick - 1)
+		local recalc = psick <= 1 and lerp(fixedWindows[rating], 0, psick * (1 - random() ^ 2)) or lerp(0, -0.49, (psick - 1) * (1 - random() ^ 2))
 
 		if recalc < myWindow then
 			myWindow = recalc
@@ -684,6 +684,8 @@ local function startGame(gameExpected)
 			index = 1
 			pending = { }
 			ready = true
+			
+			warn("GOT READY")
 		end
 		
 		if not bridge[6] or type(bridge[2]) ~= "boolean" then
