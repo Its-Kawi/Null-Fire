@@ -1,4 +1,4 @@
-warn("yesn't")
+print("falsen't")
 
 local r = (getfenv().getrenv or getfenv)()
 local g = r._G
@@ -215,6 +215,7 @@ local function lerp(a, b, t)
 end
 
 local kps = 0
+local round = math.round
 local function getWindow(rating, hookedMode)
 	if rating == 5 then
 		return 0
@@ -226,23 +227,20 @@ local function getWindow(rating, hookedMode)
 	else
 		local window = windows[rating]
 		myWindow = random() * (window[2] - window[1]) + window[1]
-		
-		if hookedMode then
-			local target = lerp(0.4, -0.4, bridge[11] == 0 and (random() ^ 2.5) or (kps / bridge[11]) * (1 - (random() ^ 2)))
-			myWindow = lerp(myWindow, target, random() ^ 2)
-		end
 	end
 
-	--[[if rating == 1 then
+	if rating == 1 then
 		local psick = bridge[15]
-		local recalc = psick <= 1 and lerp(fixedWindows[rating], 0, psick * (1 - (random() ^ 2))) or lerp(0, -0.49, (psick - 1) * (1 - (random() ^ 2)))
+		
+		local rng = random()
+		local recalc = psick <= 1 and lerp(fixedWindows[rating], 0, psick * (1 - (rng ^ 2))) or lerp(0, -0.45, (psick - 1) * (1 - (rng ^ 2)))
 
 		if recalc < myWindow then
 			myWindow = recalc
 		end
-	end]]
+	end
 
-	return myWindow * 1000 // 1 / 1000
+	return round(myWindow * 1000) / 1000
 end
 
 local defaultRoller = makeRoller()
