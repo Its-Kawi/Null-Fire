@@ -1,4 +1,4 @@
-warn("r")
+print("I find myself cute, ngl")
 
 local r = (getfenv().getrenv or getfenv)()
 local g = r._G
@@ -151,7 +151,7 @@ local ignored = {
 }
 
 local windows = {
-	{ 0.045, -0.025 },
+	{ -0.025, 0.045 },
 	{ 0.055, 0.09 },
 	{ 0.105, 0.14 },
 	{ 0.155, 0.19 },
@@ -215,17 +215,14 @@ local function lerp(a, b, t)
 end
 
 local kps = 0
-local function getWindow(rating, hookedMode)
+local function getWindow(rating)
 	if rating == 5 then
 		return 0
 	end
 
 	local myWindow
 	if not bridge[14] then
-		myWindow = hookedMode and rating == 1 and 0 or fixedWindows[rating]
-	elseif not hookedMode then
-		local window = windows[rating]
-		myWindow = random() * (window[2] - window[1]) + window[1]
+		myWindow = fixedWindows[rating]
 	elseif bridge[11] == 0 then
 		local window = windows[rating]
 		myWindow = lerp(window[1], window[2], (rating == 1 and 0.925 or 1) - (random() ^ 2 / (1 + (kps / 25))))
@@ -261,8 +258,26 @@ local function argHook(args)
 		if t == true then
 			t = 0
 		end
+		
+		local ms = 300
+		if rolled ~= 5 then
+			local window = windows[rolled]
+			local range = window[2] - window[1]
+			local current = args[6]
+			
+			if rolled == 1 then
+				range *= 2
+				current %= range
+				current -= current / 2
+			else
+				current %= range
+			end
+			
+			current += window[1]
+			ms = current
+		end
 
-		args[5] = (rolled == 5 and 0.3 or getWindow(rolled, true)) * 1000
+		args[5] = ms
 		args[6] = rolled ~= 5 and 100 * (rolled / (rolled ^ 1.25)) or 0
 	end
 
