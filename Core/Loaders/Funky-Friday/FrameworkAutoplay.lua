@@ -1,4 +1,4 @@
-warn("not not not true")
+warn("nonono, me no anime gril")
 
 local r = (getfenv().getrenv or getfenv)()
 local g = r._G
@@ -229,7 +229,7 @@ local function getWindow(rating, hookedMode)
 		myWindow = random() * (window[2] - window[1]) + window[1]
 	else
 		local window = windows[rating]
-		myWindow = lerp(window[1], window[2], (kps / bridge[11] / 2) + (random() / 2))
+		myWindow = lerp(window[1], window[2], (bridge[11] == 0 and 0 or (kps / bridge[11] / 2)) + (random() / 2))
 	end
 
 	if rating == 1 then
