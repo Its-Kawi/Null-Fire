@@ -1,3 +1,5 @@
+warn("r")
+
 local r = (getfenv().getrenv or getfenv)()
 local g = r._G
 
@@ -212,7 +214,7 @@ local function lerp(a, b, t)
 	return a + (b - a) * t
 end
 
-local kps = 0 -- keys per second; bridge[11] is KPS limit
+local kps = 0
 local function getWindow(rating, hookedMode)
 	if rating == 5 then
 		return 0
@@ -226,10 +228,10 @@ local function getWindow(rating, hookedMode)
 		myWindow = random() * (window[2] - window[1]) + window[1]
 	elseif bridge[11] == 0 then
 		local window = windows[rating]
-		myWindow = lerp(window[1], window[2], (rating == 1 and 0.925 or 1) - (random() ^ 2 / kps))
+		myWindow = lerp(window[1], window[2], (rating == 1 and 0.925 or 1) - (random() ^ 2 / (1 + (kps / 25))))
 	else
 		local window = windows[rating]
-		myWindow = lerp(window[1], window[2], ((random() ^ 2) / 1.35 + (kps / bridge[11]) / 1.4) / (1 / 1.35 + 1 / 1.4))
+		myWindow = lerp(window[1], window[2], ((random() ^ 2) / 1.35 + (kps / bridge[11]) / 1.4) / 1.455)
 	end
 	
 	local psick = bridge[15]
@@ -330,17 +332,17 @@ local function getGameData(field, game)
 end
 
 local function newQueue()
-	return { data = { }, first = 1, last = 0 }
+	return { { }, 1, 0 }
 end
 
 local function queueSize(q)
-	return q.last - q.first + 1
+	return q[3] - q[2] + 1
 end
 
 local function prune(q, now)
-	local data = q.data
-	local first = q.first
-	local last = q.last
+	local data = q[1]
+	local first = q[2]
+	local last = q[3]
 
 	while first <= last and now - data[first] >= 1 do
 		data[first] = nil
@@ -348,8 +350,8 @@ local function prune(q, now)
 	end
 
 	if first > last then
-		q.first = 1
-		q.last = 0
+		q[2] = 1
+		q[3] = 0
 	elseif first > 128 then
 		local count = 0
 		for i = first, last do
@@ -361,10 +363,10 @@ local function prune(q, now)
 			data[i] = nil
 		end
 
-		q.first = 1
-		q.last = count
+		q[2] = 1
+		q[3] = count
 	else
-		q.first = first
+		q[2] = first
 	end
 end
 
@@ -382,12 +384,12 @@ end
 
 local function recordHit(lane, now)
 	local gq = globalHits
-	gq.last += 1
-	gq.data[gq.last] = now
+	gq[3] += 1
+	gq[1][gq[3]] = now
 
 	local q = laneHits[lane]
-	q.last += 1
-	q.data[q.last] = now
+	q[3] += 1
+	q[1][q[3]] = now
 	
 	kps = queueSize(gq)
 	
@@ -726,7 +728,7 @@ local function startGame(gameExpected)
 				activePress(f, lane, pressTime)
 				recordHit(lane, pressTime)
 
-				local duration = max(0, note[3] + hold + (randomHold > 0 and ((random() * 1.25) - 0.25) * randomHold or 0)) / rate
+				local duration = max(0, note[3] + (hold * rate) + (randomHold > 0 and ((random() * 1.25) - 0.25) * randomHold * rate or 0)) / rate
 				if duration < 0.001 then
 					releaseLane(f, lane, pressTime)
 					laneStates[lane] = false
@@ -780,17 +782,20 @@ spawn(function()
 			end
 		end
 
-		wait(0.01)
+		wait(0.05)
 	end
 end)
 
 spawn(function()
 	bridge[1] = true
 	
-	if not isValidKey then return end
+	if not isValidKey then
+		bridge[2] = true
+		return
+	end
 	
-	while bridge[2] ~= 1 do wait(0.05) end
+	while bridge[2] ~= 1 do wait() end
 	bridge[2] = 2
-	while bridge[2] ~= 1 do wait(0.05) end
+	while bridge[2] ~= 1 do wait() end
 	bridge[2] = true
 end)
