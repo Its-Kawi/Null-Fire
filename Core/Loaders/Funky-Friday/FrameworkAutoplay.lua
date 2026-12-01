@@ -1,4 +1,4 @@
-warn("nonono, me no anime gril")
+warn("don't fuck my brains this time now")
 
 local r = (getfenv().getrenv or getfenv)()
 local g = r._G
@@ -227,9 +227,12 @@ local function getWindow(rating, hookedMode)
 	elseif not hookedMode then
 		local window = windows[rating]
 		myWindow = random() * (window[2] - window[1]) + window[1]
+	elseif bridge[11] == 0 then
+		local window = windows[rating]
+		myWindow = lerp(window[1], window[2], random() ^ 2)
 	else
 		local window = windows[rating]
-		myWindow = lerp(window[1], window[2], (bridge[11] == 0 and 0 or (kps / bridge[11] / 2)) + (random() / 2))
+		myWindow = lerp(window[1], window[2], ((random() ^ 2 / 1.35) + (kps / bridge[11] / 1.4)) % 1)
 	end
 
 	if rating == 1 then
@@ -243,7 +246,7 @@ local function getWindow(rating, hookedMode)
 		end
 	end
 
-	return round(myWindow * 1000) / 1000
+	return myWindow
 end
 
 local defaultRoller = makeRoller()
