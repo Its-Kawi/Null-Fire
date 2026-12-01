@@ -1,4 +1,4 @@
-print("I am alone, but I've decided that I'm alone forever")
+print("yay new update")
 
 local r = (getfenv().getrenv or getfenv)()
 local g = r._G
@@ -253,31 +253,19 @@ local function argHook(args)
 		args[3] = defaultScores[rolled]
 	end
 
-	local t = bridge[20]
-	if t then
-		if t == true then
-			t = 0
-		end
-		
-		local ms = 300
-		if rolled ~= 5 then
-			local window = windows[rolled]
-			local range = (window[2] - window[1] + 0.05) * 1000
-			local current = args[6]
-			
-			if rolled == 1 then
-				range *= 2
-				current %= range
-				current -= range / 2
-			else
-				current %= range
+	local ms = bridge[20]
+	if ms then
+		if ms == true then
+			ms = 300
+			if rolled ~= 5 then
+				local window = windows[rolled]
+				local max = window[2] + (rolled == 1 and 0.05 or 0)
+				local minMs = (rolled == 1 and -max or window[1]) * 1000
+				ms = ((args[6] - minMs) % ((max * 1000) - minMs)) + minMs
 			end
-			
-			current += (window[2] * 1000) - (range / 2)
-			ms = current
 		end
 
-		args[5] = ms
+		args[5] = tonumber(ms) or 0
 		args[6] = rolled ~= 5 and 100 * (rolled / (rolled ^ 1.25)) or 0
 	end
 
