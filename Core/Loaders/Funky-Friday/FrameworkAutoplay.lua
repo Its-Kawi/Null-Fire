@@ -1,4 +1,4 @@
-warn("LOL")
+warn("yesn't")
 
 local r = (getfenv().getrenv or getfenv)()
 local g = r._G
@@ -233,16 +233,16 @@ local function getWindow(rating, hookedMode)
 		end
 	end
 
-	if rating == 1 then
+	--[[if rating == 1 then
 		local psick = bridge[15]
 		local recalc = psick <= 1 and lerp(fixedWindows[rating], 0, psick * (1 - (random() ^ 2))) or lerp(0, -0.49, (psick - 1) * (1 - (random() ^ 2)))
 
 		if recalc < myWindow then
 			myWindow = recalc
 		end
-	end
+	end]]
 
-	return myWindow
+	return myWindow * 1000 // 1 / 1000
 end
 
 local defaultRoller = makeRoller()
@@ -694,12 +694,6 @@ local function startGame(gameExpected)
 
 		local unfair = bridge[17]
 		while index <= total do
-			if not ready then
-				warn("GOT READY")
-			end
-			
-			ready = true
-			
 			local note = notes[index]
 			local lane = note[2]
 			local rating = note[6]
@@ -723,6 +717,12 @@ local function startGame(gameExpected)
 					releaseLane(f, lane, pressTime)
 					laneStates[lane] = false
 				end
+				
+				if not ready then
+					warn("GOT READY")
+				end
+
+				ready = true
 
 				activePress(f, lane, pressTime)
 				recordHit(lane, pressTime)
