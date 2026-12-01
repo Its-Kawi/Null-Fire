@@ -1,4 +1,4 @@
-print("petter the futa")
+warn("cum in me if this doesn't work properly")
 
 local r = (getfenv().getrenv or getfenv)()
 local g = r._G
@@ -222,7 +222,7 @@ local function getWindow(rating, hookedMode)
 
 	local myWindow
 	if not bridge[14] then
-		myWindow = fixedWindows[rating]
+		myWindow = hookedMode and rating == 1 and 0 or fixedWindows[rating]
 	elseif not hookedMode then
 		local window = windows[rating]
 		myWindow = random() * (window[2] - window[1]) + window[1]
@@ -699,6 +699,8 @@ local function startGame(gameExpected)
 			releaseAll(f, lanes)
 			return
 		end
+		
+		if songTime <= 0.01 then return end
 
 		local unfair = bridge[17]
 		while index <= total do
