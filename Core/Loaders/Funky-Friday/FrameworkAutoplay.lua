@@ -1,4 +1,4 @@
-print("...")
+warn(",,,")
 
 local r = (getfenv().getrenv or getfenv)()
 local g = r._G
@@ -138,12 +138,6 @@ local insert = table.insert
 local pack = table.pack
 local unpack = unpack
 
-local function gainScore(amount, myField)
-	for _, v in scoreCalcOriginals do
-		v(myField, null, defaultScores[1], amount, 0, 100)
-	end
-end
-
 local ignored = {
 	mechanic = true,
 	death = true,
@@ -244,6 +238,12 @@ local function getWindow(rating)
 	end
 
 	return myWindow
+end
+
+local function gainScore(amount, myField, rolled)
+	for _, v in scoreCalcOriginals do
+		spawn(v, myField, null, defaultScores[1], amount, getWindow(rolled or 1) * 1000, 100)
+	end
 end
 
 local defaultRoller = makeRoller()
@@ -773,7 +773,7 @@ local function startGame(gameExpected)
 				end
 			end
 			
-			wait(b and 0.2 or 0.05)
+			wait(b and 0.01 or 0.2)
 		end
 	end)
 end
