@@ -212,7 +212,8 @@ local function lerp(a, b, t)
 	return a + (b - a) * t
 end
 
-local function getWindow(rating)
+local kps = 0
+local function getWindow(rating, hookedMode)
 	if rating == 5 then
 		return 0
 	end
@@ -223,6 +224,11 @@ local function getWindow(rating)
 	else
 		local window = windows[rating]
 		myWindow = random() * (window[2] - window[1]) + window[1]
+		
+		if hookedMode then
+			local target = lerp(0.4, -0.4, (bridge[11] == 0 and 0 or kps / bridge[11]) * (1 - random() ^ 2))
+			myWindow = lerp(myWindow, target, random() ^ 2)
+		end
 	end
 
 	if rating == 1 then
@@ -239,10 +245,9 @@ end
 
 local defaultRoller = makeRoller()
 local function argHook(args)
-	local a = bridge[21]
 	local rolled = defaultRoller()
 	
-	if a or bridge[19] then
+	if bridge[19] then
 		args[3] = defaultScores[rolled]
 	end
 
@@ -252,11 +257,11 @@ local function argHook(args)
 			t = 0
 		end
 
-		args[5] = (rolled == 5 and 0.3 or rolled == 1 and not bridge[14] and 0 or getWindow(rolled)) * 1000
+		args[5] = (rolled == 5 and 0.3 or rolled == 1 and not bridge[14] and 0 or getWindow(rolled, true)) * 1000
 		args[6] = rolled ~= 5 and 100 * (rolled / (rolled ^ 1.25)) or 0
 	end
 
-	if a then
+	if bridge[21] then
 		args[4] = 5000
 	end
 
@@ -285,18 +290,21 @@ local function hookConnection(connection)
 	end
 end
 
-spawn(function()
-	while true do
-		local connection = scoreCalc._handlerListHead
+local originalConnect = scoreCalc.Connect
+local connection = scoreCalc._handlerListHead
 
-		while connection do
-			hookConnection(connection)
-			connection = connection._next
-		end
+while connection do
+	hookConnection(connection)
+	connection = connection._next
+end
 
-		wait(1)
-	end
-end)
+scoreCalc.Connect = function(self, callback)
+	local connection = originalConnect(self, callback)
+
+	hookConnection(connection)
+
+	return connection
+end
 
 local function getGameData(field, game)
 	local games = handler.Games
@@ -377,15 +385,19 @@ local function recordHit(lane, now)
 	local q = laneHits[lane]
 	q.last += 1
 	q.data[q.last] = now
-
-	bridge[4] = queueSize(gq)
+	
+	kps = queueSize(gq)
+	
+	bridge[4] = kps
 	bridge[3][lane] = queueSize(q)
 	bridge[3] = bridge[3] -- fire an update signal
 end
 
 local function refreshRate(now, lanes)
 	prune(globalHits, now)
-	bridge[4] = queueSize(globalHits)
+	
+	kps = queueSize(globalHits)
+	bridge[4] = kps
 
 	for lane = 1, lanes do
 		local q = laneHits[lane]
