@@ -1,5 +1,3 @@
-warn("cum in me if this doesn't work properly")
-
 local r = (getfenv().getrenv or getfenv)()
 local g = r._G
 
@@ -228,22 +226,17 @@ local function getWindow(rating, hookedMode)
 		myWindow = random() * (window[2] - window[1]) + window[1]
 	elseif bridge[11] == 0 then
 		local window = windows[rating]
-		myWindow = lerp(window[1], window[2], random() ^ 2)
+		myWindow = lerp(window[1], window[2], (rating == 1 and 0.925 or 1) - (random() ^ 2 / kps))
 	else
 		local window = windows[rating]
 		myWindow = lerp(window[1], window[2], ((random() ^ 2) / 1.35 + (kps / bridge[11]) / 1.4) / (1 / 1.35 + 1 / 1.4))
 	end
 	
-	local recalc
-	if rating == 1 then
-		local psick = bridge[15]
+	local psick = bridge[15]
+	if rating == 1 and psick and psick > 0 then
 		
 		local rng = (1 - (random() ^ 5) / 2) ^ 0.25
-		recalc = psick <= 1 and lerp(fixedWindows[rating], 0, psick * rng) or lerp(0, -0.45, (psick - 1) * rng)
-		
-		print("HOOKED WINDOW", myWindow)
-		print("RECALC", recalc)
-		print()
+		local recalc = psick <= 1 and lerp(fixedWindows[rating], 0, psick * rng) or lerp(0, -0.45, (psick - 1) * rng)
 
 		if recalc < myWindow then
 			myWindow = recalc
