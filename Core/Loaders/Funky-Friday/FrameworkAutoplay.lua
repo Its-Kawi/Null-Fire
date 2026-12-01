@@ -1,5 +1,3 @@
-warn(",,,")
-
 local r = (getfenv().getrenv or getfenv)()
 local g = r._G
 
@@ -257,7 +255,7 @@ local function argHook(args)
 	local ms = bridge[20]
 	if ms then
 		if ms == true then
-			ms = rolled ~= 5 and getWindow(rolled) or 300
+			ms = rolled ~= 5 and getWindow(rolled) * 1000 or 300
 		end
 
 		args[5] = tonumber(ms) or 0
@@ -271,7 +269,7 @@ local function argHook(args)
 	if bridge[22] and args[3].Name == "Miss" then
 		args[3] = defaultScores[1]
 		args[4] = 5000
-		args[5] = 0
+		args[5] = getWindow(1) * 1000
 		args[6] = 100
 	end
 
@@ -765,12 +763,10 @@ local function startGame(gameExpected)
 	spawn(function()
 		while connection.Connected do
 			local b = bridge[18]
-			b = b and b > 0
+			b = b == true and 1 or tonumber(b) or 0
 			
-			if b then
-				for i = 1, tonumber(b) or 1 do
-					gainScore(5000, activeField)
-				end
+			for i = 1, tonumber(b) or 1 do
+				gainScore(5000, activeField)
 			end
 			
 			wait(b and 0.01 or 0.2)
