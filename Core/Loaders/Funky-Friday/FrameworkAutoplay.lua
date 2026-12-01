@@ -1,4 +1,4 @@
-warn("FOOTJOB")
+print("petter the futa")
 
 local r = (getfenv().getrenv or getfenv)()
 local g = r._G
@@ -233,12 +233,17 @@ local function getWindow(rating, hookedMode)
 		local window = windows[rating]
 		myWindow = lerp(window[1], window[2], ((random() ^ 2) / 1.35 + (kps / bridge[11]) / 1.4) / (1 / 1.35 + 1 / 1.4))
 	end
-
+	
+	local recalc
 	if rating == 1 then
 		local psick = bridge[15]
 		
 		local rng = (1 - (random() ^ 5) / 2) ^ 0.25
-		local recalc = psick <= 1 and lerp(fixedWindows[rating], 0, psick * rng) or lerp(0, -0.45, (psick - 1) * rng)
+		recalc = psick <= 1 and lerp(fixedWindows[rating], 0, psick * rng) or lerp(0, -0.45, (psick - 1) * rng)
+		
+		print("HOOKED WINDOW", myWindow)
+		print("RECALC", recalc)
+		print()
 
 		if recalc < myWindow then
 			myWindow = recalc
@@ -262,7 +267,7 @@ local function argHook(args)
 			t = 0
 		end
 
-		args[5] = (rolled == 5 and 0.3 or rolled == 1 and not bridge[14] and 0 or getWindow(rolled, true)) * 1000
+		args[5] = (rolled == 5 and 0.3 or getWindow(rolled, true)) * 1000
 		args[6] = rolled ~= 5 and 100 * (rolled / (rolled ^ 1.25)) or 0
 	end
 
