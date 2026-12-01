@@ -1,4 +1,4 @@
-print("falsen't")
+warn("not not not true")
 
 local r = (getfenv().getrenv or getfenv)()
 local g = r._G
@@ -151,8 +151,8 @@ local ignored = {
 }
 
 local windows = {
-	{ -0.025, 0.045 },
-	{ 0.055, 0.9 },
+	{ 0.045, -0.025 },
+	{ 0.055, 0.09 },
 	{ 0.105, 0.14 },
 	{ 0.155, 0.19 },
 }
@@ -224,16 +224,19 @@ local function getWindow(rating, hookedMode)
 	local myWindow
 	if not bridge[14] then
 		myWindow = fixedWindows[rating]
-	else
+	elseif not hookedMode then
 		local window = windows[rating]
 		myWindow = random() * (window[2] - window[1]) + window[1]
+	else
+		local window = windows[rating]
+		myWindow = lerp(window[1], window[2], (kps / bridge[11] / 2) + (random() / 2))
 	end
 
 	if rating == 1 then
 		local psick = bridge[15]
 		
-		local rng = random()
-		local recalc = psick <= 1 and lerp(fixedWindows[rating], 0, psick * (1 - (rng ^ 2))) or lerp(0, -0.45, (psick - 1) * (1 - (rng ^ 2)))
+		local rng = (1 - (random() ^ 5) / 2) ^ 0.25
+		local recalc = psick <= 1 and lerp(fixedWindows[rating], 0, psick * rng) or lerp(0, -0.45, (psick - 1) * rng)
 
 		if recalc < myWindow then
 			myWindow = recalc
@@ -715,12 +718,8 @@ local function startGame(gameExpected)
 					releaseLane(f, lane, pressTime)
 					laneStates[lane] = false
 				end
-				
-				if not ready then
-					warn("GOT READY")
-				end
 
-				ready = true
+				ready = index >= 1
 
 				activePress(f, lane, pressTime)
 				recordHit(lane, pressTime)
