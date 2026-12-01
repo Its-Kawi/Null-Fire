@@ -1,4 +1,4 @@
-warn("don't fuck my brains this time now")
+warn("FOOTJOB")
 
 local r = (getfenv().getrenv or getfenv)()
 local g = r._G
@@ -214,8 +214,7 @@ local function lerp(a, b, t)
 	return a + (b - a) * t
 end
 
-local kps = 0
-local round = math.round
+local kps = 0 -- keys per second; bridge[11] is KPS limit
 local function getWindow(rating, hookedMode)
 	if rating == 5 then
 		return 0
@@ -232,7 +231,7 @@ local function getWindow(rating, hookedMode)
 		myWindow = lerp(window[1], window[2], random() ^ 2)
 	else
 		local window = windows[rating]
-		myWindow = lerp(window[1], window[2], ((random() ^ 2 / 1.35) + (kps / bridge[11] / 1.4)) % 1)
+		myWindow = lerp(window[1], window[2], ((random() ^ 2) / 1.35 + (kps / bridge[11]) / 1.4) / (1 / 1.35 + 1 / 1.4))
 	end
 
 	if rating == 1 then
