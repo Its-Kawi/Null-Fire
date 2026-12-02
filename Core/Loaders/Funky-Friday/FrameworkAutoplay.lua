@@ -31,6 +31,7 @@ bridge = bridge or { }
 local MAX_LANES = 16
 
 local defaults = {
+	[0] = false,				-- [POST] Failed
 	[1] = false,				-- [POST] Ready
 	[2] = false,				-- [BOTH] Connection test
 	[3] = { },					-- [POST] KPS per lane
@@ -128,6 +129,7 @@ gui.MenuClosed:Connect(function()
 end)
 
 local framework
+local getgc = getfenv().getgc
 if not isFallbackG then
 	framework = g.Client
 
@@ -135,17 +137,34 @@ if not isFallbackG then
 		wait()
 		framework = g.Client
 	end
+elseif getgc then
+	local getmetatable = getmetatable
+	while not framework do
+		for i, v in getgc(true) do
+			if typeof(v) == "table" and not getmetatable(v) and v.IsClient == true and typeof(v.VSRG) == "table" then
+				framework = v
+				break
+			end
+		end
+		
+		if not framework then
+			wait(1)
+		end
+	end
+else
+	bridge[0] = true
+	return
 end
 
-local handler = framework and framework.VSRG and framework.VSRG.GameHandler
-local settings = framework and framework.SettingsHandler and framework.SettingsHandler.Settings
-local defaultScores = framework and framework.Configs and framework.Configs.VSRG and framework.Configs.VSRG.Scores and framework.Configs.VSRG.Scores.Default
+local handler = framework.VSRG and framework.VSRG.GameHandler
+local settings = framework.SettingsHandler and framework.SettingsHandler.Settings
+local defaultScores = framework.Configs and framework.Configs.VSRG and framework.Configs.VSRG.Scores and framework.Configs.VSRG.Scores.Default
 
 while not handler or not defaultScores do
 	wait()
-	handler = framework and framework.VSRG and framework.VSRG.GameHandler
-	settings = framework and framework.SettingsHandler and framework.SettingsHandler.Settings
-	defaultScores = framework and framework.Configs and framework.Configs.VSRG and framework.Configs.VSRG.Scores and framework.Configs.VSRG.Scores.Default
+	handler = framework.VSRG and framework.VSRG.GameHandler
+	settings = framework.SettingsHandler and framework.SettingsHandler.Settings
+	defaultScores = framework.Configs and framework.Configs.VSRG and framework.Configs.VSRG.Scores and framework.Configs.VSRG.Scores.Default
 end
 
 local scoreCalc = framework.EventAction:Bind("ScoreCalculated")
