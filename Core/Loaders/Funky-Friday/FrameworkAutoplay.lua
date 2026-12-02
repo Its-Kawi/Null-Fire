@@ -1,5 +1,16 @@
 local r = (getfenv().getrenv or getfenv)()
+local isFallbackG = false
+
+if not r then
+	isFallbackG = true
+	r = getfenv() or { }
+end
+
 local g = r._G
+if not g then
+	isFallbackG = true
+	g = r.shared or _G or shared or { }
+end
 
 if g.__AutoPlayerLoaded then return end
 g.__AutoPlayerLoaded = true
@@ -116,14 +127,22 @@ gui.MenuClosed:Connect(function()
 	menuOpen = false
 end)
 
-local framework = g.Client
+local framework
+if not isFallbackG then
+	framework = g.Client
+
+	while not framework do
+		wait()
+		framework = g.Client
+	end
+end
+
 local handler = framework and framework.VSRG and framework.VSRG.GameHandler
 local settings = framework and framework.SettingsHandler and framework.SettingsHandler.Settings
 local defaultScores = framework and framework.Configs and framework.Configs.VSRG and framework.Configs.VSRG.Scores and framework.Configs.VSRG.Scores.Default
 
-while not framework or not handler or not defaultScores do
+while not handler or not defaultScores do
 	wait()
-	framework = g.Client
 	handler = framework and framework.VSRG and framework.VSRG.GameHandler
 	settings = framework and framework.SettingsHandler and framework.SettingsHandler.Settings
 	defaultScores = framework and framework.Configs and framework.Configs.VSRG and framework.Configs.VSRG.Scores and framework.Configs.VSRG.Scores.Default
