@@ -22,7 +22,7 @@ local isValidKey = type(bridgeKey) == "string" or type(bridgeKey) == "number"
 if isValidKey then
 	local GITHUB = "https://raw.githubusercontent.com/Its-Kawi/"
 	local util = (getfenv().getgenv or function() return _G end)().QKUtil or (function() local url = GITHUB .. "Utilities/refs/heads/main/Utility/Main.lua" local rf, IF = getfenv().readfile or getfenv().read_file, getfenv().isfile or getfenv().is_file return loadstring(rf and IF and IF("QUtil/Utility.lua") and rf("QUtil/Utility.lua") or getfenv().request and getfenv().request({ Url = url, Method = "GET" }).Body or game:HttpGet(url))() end)()
-	
+
 	bridge = util:ActorBridge().new(bridgeKey):AwaitSyncedTable()
 end
 
@@ -146,7 +146,7 @@ elseif getgc then
 				break
 			end
 		end
-		
+
 		if not framework then
 			wait(1)
 		end
@@ -246,7 +246,7 @@ local function lerp(a, b, t)
 end
 
 local kps = 0
-local function getWindow(rating)
+local function getWindow(rating, hookedMode)
 	if rating == 5 then
 		return 0
 	end
@@ -256,15 +256,20 @@ local function getWindow(rating)
 		myWindow = fixedWindows[rating]
 	elseif bridge[11] == 0 then
 		local window = windows[rating]
-		myWindow = lerp(window[1], window[2], (rating == 1 and 0.925 or 1) - (random() ^ 2 / (1 + (kps / 25))))
+
+		if hookedMode then
+			myWindow = -lerp(window[1], window[2], (rating == 1 and 0.951 or 1) - ((random() ^ 2 * (kps / 25)) % 1))
+		else
+			myWindow = lerp(window[1], window[2], (rating == 1 and 0.925 or 1) - (random() ^ 2 / (1 + (kps / 25))))
+		end
 	else
 		local window = windows[rating]
 		myWindow = lerp(window[1], window[2], ((random() ^ 2) / 1.35 + (kps / bridge[11]) / 1.4) / 1.455)
 	end
-	
+
 	local psick = bridge[15]
 	if rating == 1 and psick and psick > 0 then
-		
+
 		local rng = (1 - (random() ^ 5) / 2) ^ 0.25
 		local recalc = psick <= 1 and lerp(fixedWindows[rating], 0, psick * rng) or lerp(0, -0.45, (psick - 1) * rng)
 
@@ -278,14 +283,14 @@ end
 
 local function gainScore(amount, myField, rolled)
 	for _, v in scoreCalcOriginals do
-		spawn(v, myField, null, defaultScores[1], amount, getWindow(rolled or 1) * 1000, 100)
+		spawn(v, myField, null, defaultScores[1], amount, getWindow(rolled or 1, true) * 1000, 100)
 	end
 end
 
 local defaultRoller = makeRoller()
 local function argHook(args)
 	local rolled = defaultRoller()
-	
+
 	if bridge[19] then
 		args[3] = defaultScores[rolled]
 	end
@@ -293,7 +298,7 @@ local function argHook(args)
 	local ms = bridge[20]
 	if ms then
 		if ms == true then
-			ms = rolled ~= 5 and getWindow(rolled) * 1000 or 300
+			ms = rolled ~= 5 and getWindow(rolled, true) * 1000 or 300
 		end
 
 		args[5] = tonumber(ms) or 0
@@ -303,11 +308,11 @@ local function argHook(args)
 	if bridge[21] then
 		args[4] = 5000
 	end
-	
+
 	if bridge[22] and args[3].Name == "Miss" then
 		args[3] = defaultScores[1]
 		args[4] = 5000
-		args[5] = getWindow(1) * 1000
+		args[5] = getWindow(1, true) * 1000
 		args[6] = 100
 	end
 
@@ -431,9 +436,9 @@ local function recordHit(lane, now)
 	local q = laneHits[lane]
 	q[3] += 1
 	q[1][q[3]] = now
-	
+
 	kps = queueSize(gq)
-	
+
 	bridge[4] = kps
 	bridge[3][lane] = queueSize(q)
 	bridge[3] = bridge[3] -- fire an update signal
@@ -441,7 +446,7 @@ end
 
 local function refreshRate(now, lanes)
 	prune(globalHits, now)
-	
+
 	kps = queueSize(globalHits)
 	bridge[4] = kps
 
@@ -450,7 +455,7 @@ local function refreshRate(now, lanes)
 		prune(q, now)
 		bridge[3][lane] = queueSize(q)
 	end
-	
+
 	bridge[3] = bridge[3] -- fire an update signal
 end
 
@@ -611,7 +616,7 @@ local function startGame(gameExpected)
 		seen[note] = true
 
 		local rating = roller()
-		local window = getWindow(rating)
+		local window = getWindow(rating, false)
 		pending[#pending + 1] = {
 			time,
 			lane,
@@ -662,7 +667,7 @@ local function startGame(gameExpected)
 
 	bridge[4] = 0
 	activeField = f
-	
+
 	local ready = false
 
 	local connection = run.RenderStepped:Connect(function(delta)
@@ -730,12 +735,12 @@ local function startGame(gameExpected)
 			index = 1
 			pending = { }
 		end
-		
+
 		if not bridge[6] or type(bridge[2]) ~= "boolean" then
 			releaseAll(f, lanes)
 			return
 		end
-		
+
 		if songTime <= 0.01 then return end
 
 		local unfair = bridge[17]
@@ -790,23 +795,23 @@ local function startGame(gameExpected)
 		while connection.Connected do
 			scanNotes()
 			wait(0.05)
-			
+
 			local v = bridge[5] or ready
 			bridge[5] = v
 		end
 
 		bridge[5] = false
 	end)
-	
+
 	spawn(function()
 		while connection.Connected do
 			local b = bridge[18]
 			b = b == true and 1 or tonumber(b) or 0
-			
+
 			for i = 1, tonumber(b) or 1 do
 				gainScore(5000, activeField)
 			end
-			
+
 			wait(b and 0.01 or 0.2)
 		end
 	end)
@@ -838,14 +843,16 @@ end)
 
 spawn(function()
 	bridge[1] = true
-	
+
 	if not isValidKey then
 		bridge[2] = true
 		return
 	end
-	
+
 	while bridge[2] ~= 1 do wait() end
 	bridge[2] = 2
 	while bridge[2] ~= 1 do wait() end
-	bridge[2] = true print("bridge loaded and ready")
+	bridge[2] = true
+
+	print("bridge loaded and ready!! (maybe)")
 end)
