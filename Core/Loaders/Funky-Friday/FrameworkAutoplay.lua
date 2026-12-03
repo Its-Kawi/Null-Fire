@@ -847,5 +847,5 @@ spawn(function()
 	while bridge[2] ~= 1 do wait() end
 	bridge[2] = 2
 	while bridge[2] ~= 1 do wait() end
-	bridge[2] = true
+	bridge[2] = true print("bridge loaded and ready")
 end)
