@@ -188,7 +188,7 @@ local windows = {
 	{ 0.155, 0.19 },
 }
 
-local fixedWindows = { 0.049, 0.099, 0.149, 0.199 }
+local fixedWindows = { 0.04999, 0.09999, 0.14999, 0.19999 }
 local defaultsWeights = { 100, 0, 0, 0, 0 }
 
 local function num(v, d)
@@ -265,7 +265,7 @@ local function getWindow(rating, hookedMode)
 	local psick = bridge[15]
 	if rating == 1 and psick and psick > 0 then
 
-		local rng = (1 - (random() ^ 5) / 2) ^ 0.25
+		local rng = hookedMode and 1 or (1 - (random() ^ 5) / 2) ^ 0.25
 		local recalc = psick <= 1 and lerp(fixedWindows[rating], 0, psick * rng) or lerp(0, -0.45, (psick - 1) * rng)
 
 		if recalc < myWindow then
