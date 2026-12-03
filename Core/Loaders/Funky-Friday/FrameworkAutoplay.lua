@@ -292,11 +292,7 @@ local function argHook(args)
 
 	local ms = bridge[20]
 	if ms then
-		if ms == true then
-			ms = rolled ~= 5 and getWindow(rolled, true) * 1000 or 300
-		end
-
-		args[5] = tonumber(ms) or 0
+		args[5] = tonumber(ms) or rolled ~= 5 and getWindow(rolled, true) * 1000 or 300
 		args[6] = rolled ~= 5 and 100 * (rolled / (rolled ^ 1.25)) or 0
 	end
 
@@ -346,7 +342,6 @@ end
 
 scoreCalc.Connect = function(self, callback)
 	local connection = originalConnect(self, callback)
-
 	hookConnection(connection)
 
 	return connection
