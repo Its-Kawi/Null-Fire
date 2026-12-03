@@ -256,12 +256,7 @@ local function getWindow(rating, hookedMode)
 		myWindow = fixedWindows[rating]
 	elseif bridge[11] == 0 then
 		local window = windows[rating]
-
-		if hookedMode then
-			myWindow = -lerp(window[1], window[2], (rating == 1 and 0.951 or 1) - ((random() ^ 2 * (kps / 25)) % 1))
-		else
-			myWindow = lerp(window[1], window[2], (rating == 1 and 0.925 or 1) - (random() ^ 2 / (1 + (kps / 25))))
-		end
+		myWindow = hookedMode and lerp(window[1], window[2], (rating == 1 and 0.951 or 1) - ((random() ^ 2 * (kps / 25)) % 1)) or lerp(window[1], window[2], (rating == 1 and 0.925 or 1) - (random() ^ 2 / (1 + (kps / 25))))
 	else
 		local window = windows[rating]
 		myWindow = lerp(window[1], window[2], ((random() ^ 2) / 1.35 + (kps / bridge[11]) / 1.4) / 1.455)
