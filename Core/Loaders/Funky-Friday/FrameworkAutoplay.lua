@@ -259,7 +259,7 @@ local function getWindow(rating, hookedMode)
 		myWindow = hookedMode and lerp(window[1], window[2], (rating == 1 and 0.951 or 1) - ((random() ^ 2 * (kps / 25)) % 1)) or lerp(window[1], window[2], (rating == 1 and 0.925 or 1) - (random() ^ 2 / (1 + (kps / 25))))
 	else
 		local window = windows[rating]
-		myWindow = lerp(window[1], window[2], ((random() ^ 2) / 1.35 + (kps / bridge[11]) / 1.4) / 1.455)
+		myWindow = lerp(window[1], window[2], ((random() ^ 2) / 1.35 + (kps / bridge[11]) / 1.4) / 1.455) * (hookedMode and rating == 1 and -1 or 1)
 	end
 
 	local psick = bridge[15]
@@ -849,5 +849,5 @@ spawn(function()
 	while bridge[2] ~= 1 do wait() end
 	bridge[2] = true
 
-	print("bridge loaded and ready!! (maybe)")
+	print("bridge loaded and ready!! (I hope)")
 end)
