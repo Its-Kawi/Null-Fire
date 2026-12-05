@@ -286,7 +286,7 @@ end
 local defaultRoller = makeRoller()
 local function argHook(args)
 	if not bridge[23] then
-		return args
+		return unpack(args, 1, args.n)
 	end
 	
 	local rolled = defaultRoller()
