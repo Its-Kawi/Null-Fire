@@ -295,8 +295,14 @@ local function argHook(args)
 	
 	if bridge[19] then
 		args[3] = defaultScores[rolled]
-		b20 = b20 or true
 		b21 = true
+		
+		if not b20 then
+			local fixed = fixedWindows[rolled]
+			if abs(args[5]) > fixed then
+				b20 = true
+			end
+		end
 	end
 
 	if b20 then
