@@ -761,12 +761,6 @@ local function startGame(gameExpected)
 
 				ready = index >= 1
 				
-				for i, v in note[6] do
-					print(i, v)
-				end
-				
-				warn()
-				
 				activePress(f, lane, pressTime)
 				recordHit(lane, pressTime)
 
