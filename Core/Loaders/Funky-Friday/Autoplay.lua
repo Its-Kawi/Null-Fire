@@ -41,10 +41,10 @@ local settings = {
 
 	HoldDuration = {
 		Value = 0.05, -- in seconds
-		Random = 0.035 -- range: -25% to 100% | in seconds
+		Random = 0 -- range: -25% to 100% | in seconds
 	},
 
-	MoreStats = "hey", -- if true, stats will have autoplayer stats also, if string, it will act as its "true", but will contain that one string on top of the stats
+	MoreStats = false, -- if true, stats will have autoplayer stats also, if string, it will act as its "true", but will contain that one string on top of the stats
 
 	TimeLeft = 0,
 	TimePassed = 0,
