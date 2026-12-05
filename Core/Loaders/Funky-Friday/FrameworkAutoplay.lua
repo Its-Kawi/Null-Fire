@@ -289,18 +289,22 @@ local function argHook(args)
 	end
 	
 	local rolled = defaultRoller()
-
+	
+	local b20 = bridge[20]
+	local b21 = bridge[21]
+	
 	if bridge[19] then
 		args[3] = defaultScores[rolled]
+		b20 = b20 or true
+		b21 = true
 	end
 
-	local ms = bridge[20]
-	if ms then
-		args[5] = tonumber(ms) or rolled ~= 5 and getWindow(rolled, bridge[6]) * 1000 or 300
+	if b20 then
+		args[5] = tonumber(b20) or rolled ~= 5 and getWindow(rolled, bridge[6]) * 1000 or 300
 		args[6] = rolled ~= 5 and 100 * (rolled / (rolled ^ 1.25)) or 0
 	end
 
-	if bridge[21] then
+	if b21 then
 		args[4] = 5000
 	end
 
