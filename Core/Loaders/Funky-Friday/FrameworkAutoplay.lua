@@ -799,9 +799,11 @@ local function startGame(gameExpected)
 		while connection.Connected do
 			local b = bridge[18]
 			b = b == true and 1 or tonumber(b) or 0
-
-			for i = 1, tonumber(b) or 1 do
-				gainScore(5000, activeField)
+			
+			if bridge[23] then
+				for i = 1, tonumber(b) or 1 do
+					gainScore(5000, activeField)
+				end
 			end
 
 			wait(b and 0.01 or 0.2)
@@ -845,6 +847,4 @@ spawn(function()
 	bridge[2] = 2
 	while bridge[2] ~= 1 do wait() end
 	bridge[2] = true
-
-	print("bridge loaded and ready!! (I hope)")
 end)
