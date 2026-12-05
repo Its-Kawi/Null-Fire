@@ -447,25 +447,18 @@ local function recordHit(lane, now)
 	q[1][q[3]] = now
 
 	kps = queueSize(gq)
-
-	bridge[4] = kps
 	bridge[3][lane] = queueSize(q)
-	bridge[3] = bridge[3] -- fire an update signal
 end
 
 local function refreshRate(now, lanes)
 	prune(globalHits, now)
-
 	kps = queueSize(globalHits)
-	bridge[4] = kps
 
 	for lane = 1, lanes do
 		local q = laneHits[lane]
 		prune(q, now)
 		bridge[3][lane] = queueSize(q)
 	end
-
-	bridge[3] = bridge[3] -- fire an update signal
 end
 
 local function hitLane(f, lane, state, when)
@@ -813,6 +806,8 @@ local function startGame(gameExpected)
 		while connection.Connected do
 			local ss = settings.ScrollSpeed
 
+			bridge[3] = bridge[3] -- fire an update signal
+			bridge[4] = kps
 			bridge[5] = bridge[5] or ready
 			bridge[24] = activeField and activeField.SVCharts and game and game.Metadata and game.Metadata.IsSV and true or false
 			bridge[25] = bridge[25] or ss ~= oldSS
