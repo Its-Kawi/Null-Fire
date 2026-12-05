@@ -56,6 +56,10 @@ local defaults = {
 	[21] = false,				-- [READ] Maximum score per hit
 	[22] = false,				-- [READ] Never miss
 	[23] = true,				-- [READ] Use Framework
+	
+	[24] = false,				-- [POST] Is SV
+	[25] = false,				-- [BOTH] Scroll speed changed
+	[26] = 0,					-- [POST] Hitbox Offset
 }
 
 for i, v in defaults do
@@ -246,8 +250,12 @@ local function lerp(a, b, t)
 	return a + (b - a) * t
 end
 
+local function tonum(n)
+	return tonumber(n) or n == true and 1 or 0
+end
+
 local kps = 0
-local function getWindow(rating, hookedMode)
+local function getWindow(rating, hookedMode, b)
 	if rating == 5 then
 		return 0
 	end
@@ -263,7 +271,7 @@ local function getWindow(rating, hookedMode)
 		myWindow = lerp(window[1], window[2], ((random() ^ 2) / 1.35 + (kps / bridge[11]) / 1.4) / 1.455) * (hookedMode and rating == 1 and -1 or 1)
 	end
 
-	local psick = bridge[15]
+	local psick = tonum(bridge[15])
 	if rating == 1 and psick and psick > 0 then
 		local rng = hookedMode and 1 or (1 - (random() ^ 5) / 2) ^ 0.25
 		local recalc = psick <= 1 and lerp(fixedWindows[rating], 0, psick * rng) or lerp(0, -0.45, (psick - 1) * rng)
@@ -297,11 +305,8 @@ local function argHook(args)
 		args[3] = defaultScores[rolled]
 		b21 = b21 or rolled == 1
 		
-		if not b20 then
-			local fixed = fixedWindows[rolled]
-			if abs(args[5]) > fixed then
-				b20 = true
-			end
+		if not b20 and abs(args[5]) > fixedWindows[rolled] * 1000 then
+			b20 = true
 		end
 	end
 
@@ -541,6 +546,7 @@ end
 local lastConnection
 local activeField
 
+local floor = math.floor
 local function startGame(gameExpected)
 	if lastConnection then
 		releaseAll(activeField, MAX_LANES)
@@ -687,6 +693,8 @@ local function startGame(gameExpected)
 		local globalLimit = max(0, num(bridge[11], 0))
 		local hold = max(0, num(bridge[12], 0.1))
 		local randomHold = max(0, num(bridge[13], 0))
+		
+		bridge[26] = floor(hitOffset * 1000)
 
 		refreshInputDispatch()
 		refreshRate(now, lanes)
@@ -792,13 +800,19 @@ local function startGame(gameExpected)
 
 	spawn(function()
 		bridge[5] = false
-
+		
+		local oldSS = settings.ScrollSpeed
 		while connection.Connected do
 			scanNotes()
 			wait(0.05)
-
-			local v = bridge[5] or ready
-			bridge[5] = v
+			
+			local ss = settings.ScrollSpeed
+			
+			bridge[5] = bridge[5] or ready
+			bridge[24] = activeField and activeField.SVCharts and game and game.Metadata and game.Metadata.IsSV and true or false
+			bridge[25] = bridge[25] or ss ~= oldSS
+			
+			oldSS = ss
 		end
 
 		bridge[5] = false
