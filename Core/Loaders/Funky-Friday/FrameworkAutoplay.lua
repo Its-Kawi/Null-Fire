@@ -747,7 +747,7 @@ local function startGame(gameExpected)
 			pending = { }
 		end
 
-		if songTime <= 0.01 then return end
+		if songTime <= 0.01 + abs(hitOffset) then return end
 
 		local unfair = bridge[17]
 		while index <= total do
@@ -759,7 +759,7 @@ local function startGame(gameExpected)
 				index += 1
 			else
 				local rawDistance = note[1] - songTime
-				if rawDistance > note[4] * rate + (unfair / rate) then
+				if rawDistance + hitOffset > note[4] * rate + (unfair / rate) then
 					break
 				end
 
