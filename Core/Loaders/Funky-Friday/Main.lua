@@ -53,11 +53,21 @@ autoplayTab:AddLabel({ Text = "Quick fixes if autoplay does not work or works un
 autoplayTab:AddLabel({ Text = "If you found a bug, you can report it in NullFire tab. If you have an idea/suggestion, join our discord (also NullFire tab) and tell it there!" })
 
 local autoplay = autoplayTab:AddLeftGroupbox("A", { Text = "Auto Play" })
-autoplay:AddToggle("E", {
+local unfairRange, pna, frh, ape
+local hideWhenFramework = { }
+
+local function refreshCondition()
+	local v = not ape.Value or pna.Value
+	unfairRange.Disabled = v or not frh.Value
+	unfairRange.Condition = not v
+end
+	
+ape = autoplay:AddToggle("E", {
 	Text = "Auto Play Enabled",
 	Value = false,
 	Callback = function(val)
 		lib.AutoPlay = val
+		refreshCondition()
 	end
 })
 
@@ -92,6 +102,8 @@ local svd = autoplay:AddToggle("S", {
 	end
 })
 
+hideWhenFramework[#hideWhenFramework + 1] = svd
+
 local hos = autoplay:AddSlider("O", {
 	Text = "Hitbox Offset",
 	Min = -1000,
@@ -107,6 +119,8 @@ local hos = autoplay:AddSlider("O", {
 		return self.Value .. " ms"
 	end
 })
+
+hideWhenFramework[#hideWhenFramework + 1] = hos
 
 autoplay:AddSlider("P", {
 	Text = "Perfect Sick",
@@ -315,7 +329,7 @@ legacy:AddSeparator()
 
 local spray = legacy:AddToggle("S", {
 	Text = "Spray",
-	Tooltip = "Aka Legit | Makes ms random when you hit notes, e.g. static 40 ms will turn into from 40 to -20 ms",
+	Tooltip = "Aka Legit\nMakes ms random when you hit notes, e.g. static 40 ms will turn into from 40 to -20 ms",
 	Value = lib.Spray,
 	Callback = refresh
 })
@@ -340,6 +354,135 @@ showNull = extra:AddCheckBox({
 		end
 	end
 })
+
+local frameworkTab
+local frameworkObjects = { }
+
+extra:AddSeparator({ Invisible = true })
+frh = extra:AddToggle({
+	Text = "Hook framework",
+	Value = lib.UseFramework,
+	Callback = function(val)
+		lib.UseFramework = val
+		
+		for i, v in frameworkObjects do
+			local condition = v.Options.Condition
+			if condition == nil then
+				condition = true
+			end
+			
+			v.Disabled = not val or not condition
+		end
+		
+		for i, v in hideWhenFramework do
+			v.Visible = not val
+		end
+		
+		refreshCondition()
+		
+		if val then
+			window:Notification({ Title = "Hook framework", Text = "Since that function is dangerious, it's state won't be saved to config to prevent further crashes!\nYou have to re-enable that feature next time manually", Duration = 10 })
+		end
+	end,
+	
+	Disabled = not lib.CanUseFramework,
+	DisabledTooltip = "Your executor does not support that function!",
+	Tooltip = "Unlocks much stronger functions for the autoplayer",
+	NoConfigs = true
+})
+
+extra:AddLabel("HFWarning", { Text = 'Hook framework\n<b><font color="#FF3030">Enabling it might cause your Roblox to crash</font></b>' })
+
+frameworkTab = autoplayTab:AddLeftGroupbox("FH", { Text = "Framework Hooks" })
+frameworkTab:AddSeparator({ Visible = frameworkTab:AddLabel({
+	Visible = not lib.CanUseFramework,
+	Text = "<b>Your executor doesn't support these functions!</b>"
+}).Visible })
+
+pna = frameworkTab:AddToggle({
+	Text = "Prefer Native Autoplayer",
+	Value = lib.PreferNativeAutoPlay,
+	Callback = function(val)
+		lib.PreferNativeAutoPlay = val
+		refreshCondition()
+	end,
+	Tooltip = "Prefer old autoplayer while that function is enabled"
+})
+
+frameworkTab:AddLabel({
+	Text = "Prefer Native Autoplayer\n<b>You might wanna disable that function to use new experimental and better autoplayer</b>"
+})
+
+frameworkTab:AddSeparator()
+
+frameworkObjects[#frameworkObjects + 1] = pna
+
+unfairRange = frameworkTab:AddSlider({
+	Text = "Unfair range",
+	Value = lib.Unfair * 1000,
+	Min = 0,
+	Max = 250,
+	Step = 1,
+	Format = function(self)
+		return self:FixNum(self.Value) .. " ms"
+	end,
+	Callback = function(value)
+		lib.Unfair = value / 1000
+	end,
+	Tooltip = "",
+	Condition = false
+})
+frameworkObjects[#frameworkObjects + 1] = unfairRange
+
+frameworkObjects[#frameworkObjects + 1] = frameworkTab:AddToggle({
+	Text = "Score Generator",
+	Value = lib.ScoreGenerator ~= 0 and lib.ScoreGenerator,
+	Callback = function(val)
+		lib.ScoreGenerator = val
+	end
+})
+
+frameworkObjects[#frameworkObjects + 1] = frameworkTab:AddToggle({
+	Text = "Force Fair Ratings",
+	Value = lib.ForceFairRatings ~= 0 and lib.ForceFairRatings,
+	Callback = function(val)
+		lib.ForceFairRatings = val
+	end,
+	Tooltip = "Aka Force Sick\nAka Hitboxes\nMakes autoplayer ratings lag-immune and basically overwrites everything you've hit to something autoplayer decided"
+})
+
+frameworkObjects[#frameworkObjects + 1] = frameworkTab:AddToggle({
+	Text = "Perfect Timings",
+	Value = lib.PerfectTimings,
+	Callback = function(val)
+		lib.PerfectTimings = val
+	end,
+	Tooltip = "Aka Hitboxes (too)\nMakes autoplayer timings lag-immune and basically overwrites everything you've hit to something autoplayer decided"
+})
+
+frameworkObjects[#frameworkObjects + 1] = frameworkTab:AddToggle({
+	Text = "Maximum Score",
+	Value = lib.MaximumScore,
+	Callback = function(val)
+		lib.MaximumScore = val
+	end,
+	Tooltip = "Makes every hit give maximum score (might not work with some settings)"
+})
+
+frameworkObjects[#frameworkObjects + 1] = frameworkTab:AddToggle({
+	Text = "Never Miss",
+	Value = lib.NeverMiss,
+	Callback = function(val)
+		lib.NeverMiss = val
+	end,
+	Tooltip = "'Force Fair Ratings', but only for misses"
+})
+
+for i, v in frameworkObjects do
+	v.Disabled = not frh.Value
+end
+
+refreshCondition()
 
 local useLegacy = autoplay:AddCheckBox({
 	Text = "Use Legacy Auto-Play settings",
