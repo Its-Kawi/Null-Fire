@@ -820,7 +820,7 @@ local function startGame(gameExpected)
 
 			oldSS = ss
 			
-			wait(0.1)
+			wait(0.2)
 		end
 	end)
 
