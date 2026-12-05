@@ -265,7 +265,6 @@ local function getWindow(rating, hookedMode)
 
 	local psick = bridge[15]
 	if rating == 1 and psick and psick > 0 then
-
 		local rng = hookedMode and 1 or (1 - (random() ^ 5) / 2) ^ 0.25
 		local recalc = psick <= 1 and lerp(fixedWindows[rating], 0, psick * rng) or lerp(0, -0.45, (psick - 1) * rng)
 
@@ -297,7 +296,7 @@ local function argHook(args)
 
 	local ms = bridge[20]
 	if ms then
-		args[5] = tonumber(ms) or rolled ~= 5 and getWindow(rolled, true) * 1000 or 300
+		args[5] = tonumber(ms) or rolled ~= 5 and getWindow(rolled, bridge[6]) * 1000 or 300
 		args[6] = rolled ~= 5 and 100 * (rolled / (rolled ^ 1.25)) or 0
 	end
 
@@ -308,7 +307,7 @@ local function argHook(args)
 	if bridge[22] and args[3].Name == "Miss" then
 		args[3] = defaultScores[1]
 		args[4] = 5000
-		args[5] = getWindow(1, true) * 1000
+		args[5] = getWindow(1, bridge[6]) * 1000
 		args[6] = 100
 	end
 
