@@ -679,7 +679,8 @@ local function startGame(gameExpected)
 	activeField = f
 
 	local ready = false
-
+	
+	local hitOffset = 0
 	local connection = run.RenderStepped:Connect(function(delta)
 		local songTime = num(game.TimePosition, 0)
 		local rate = num(game.AdjustedPlayback or game.PlaybackSpeed, 1)
@@ -688,13 +689,11 @@ local function startGame(gameExpected)
 		end
 
 		local now = clock()
-		local hitOffset = num(settings.HitboxOffset, 0)
+		hitOffset = num(settings.HitboxOffset, 0)
 		local laneLimit = max(0, num(bridge[10], 0))
 		local globalLimit = max(0, num(bridge[11], 0))
 		local hold = max(0, num(bridge[12], 0.1))
 		local randomHold = max(0, num(bridge[13], 0))
-		
-		bridge[26] = floor(hitOffset)
 
 		refreshInputDispatch()
 		refreshRate(now, lanes)
@@ -801,21 +800,28 @@ local function startGame(gameExpected)
 	spawn(function()
 		bridge[5] = false
 		
-		local oldSS = settings.ScrollSpeed
 		while connection.Connected do
 			scanNotes()
 			wait(0.05)
-			
-			local ss = settings.ScrollSpeed
-			
-			bridge[5] = bridge[5] or ready
-			bridge[24] = activeField and activeField.SVCharts and game and game.Metadata and game.Metadata.IsSV and true or false
-			bridge[25] = bridge[25] or ss ~= oldSS
-			
-			oldSS = ss
 		end
 
 		bridge[5] = false
+	end)
+	
+	spawn(function()
+		local oldSS = settings.ScrollSpeed
+		while connection.Connected do
+			local ss = settings.ScrollSpeed
+
+			bridge[5] = bridge[5] or ready
+			bridge[24] = activeField and activeField.SVCharts and game and game.Metadata and game.Metadata.IsSV and true or false
+			bridge[25] = bridge[25] or ss ~= oldSS
+			bridge[26] = floor(hitOffset)
+
+			oldSS = ss
+			
+			wait(0.1)
+		end
 	end)
 
 	spawn(function()
