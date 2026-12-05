@@ -10,14 +10,14 @@ local settings = {
 		Discord = "@its_kawi"
 	},
 
-	AutoPlay = true,
+	AutoPlay = false,
 	CopyEnemyNotes = false, -- I find this stupid | When your lane has no arrows, it autoplays enemy's notes
 	HitOffset = 0,
 
 	SVEnabled = false,
 	PressKeyMode = false,
 
-	UseFramework = true, -- when true, it tries to connect to the framework
+	UseFramework = false, -- when true, it tries to connect to the framework
 	IsFrameworkConnected = false, -- read only
 	Unfair = 0, -- 'time travel', in seconds, positive only | can be buggy
 	ScoreGenerator = 0, -- generates score out of thin air
@@ -28,10 +28,10 @@ local settings = {
 	PreferNativeAutoPlay = true, -- makes framework don't use it's autoplayer
 
 	Performance = {
-		Notes = 4, -- 0 - 10. 0-8 decrease amount of notes that can be rendered, 9 hides opponent's side, 10 hides your's
+		Notes = 2, -- 0 - 10. 0-8 decrease amount of notes that can be rendered, 9 hides opponent's side, 10 hides your's
 		UI = 0, -- 0 - 3. 1 removes accuracy gauge, 2 removes indicators (sick, good, etc.), 3 hides the whole HUD 
 
-		Disable3D = true
+		Disable3D = false
 	},
 
 	KPS = { -- limits your keys per second
