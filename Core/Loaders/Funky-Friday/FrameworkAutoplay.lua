@@ -761,7 +761,7 @@ local function startGame(gameExpected)
 
 				ready = index >= 1
 				
-				if not bridge[6] or type(bridge[2]) ~= "boolean" or not bridge[23] then
+				if bridge[6] and type(bridge[2]) == "boolean" and bridge[23] then
 					activePress(f, lane, pressTime)
 					recordHit(lane, pressTime)
 
