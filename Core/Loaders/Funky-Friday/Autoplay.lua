@@ -3,27 +3,35 @@
 -- By Kawi
 
 local settings = {
-	Version = "2.17", -- autoplayer version
+	Version = "2.18", -- autoplayer version
 
 	Author = {
 		DiscordServer = "https://discord.gg/4bexJD6WVT",
 		Discord = "@its_kawi"
 	},
 
-	AutoPlay = false,
+	AutoPlay = true,
 	CopyEnemyNotes = false, -- I find this stupid | When your lane has no arrows, it autoplays enemy's notes
 	HitOffset = 0,
 
 	SVEnabled = false,
 	PressKeyMode = false,
-	
-	FrameworkConnected = false, -- read only
+
+	UseFramework = true, -- when true, it tries to connect to the framework
+	IsFrameworkConnected = false, -- read only
+	Unfair = 0, -- 'time travel', in seconds, positive only | can be buggy
+	ScoreGenerator = 0, -- generates score out of thin air
+	ForceFairRatings = false, -- forces all your hits to be "Sick", even the misses
+	PerfectTimings = false, -- tricks the game into giving you some other ms value rather the one you've actually hit
+	MaximumScore = false, -- makes all your hits give the maximum score, including misses
+	NeverMiss = false, -- turns any miss into a perfect hit
+	PreferNativeAutoPlay = true, -- makes framework don't use it's autoplayer
 
 	Performance = {
-		Notes = 2, -- 0 - 10. 0-8 decrease amount of notes that can be rendered, 9 hides opponent's side, 10 hides your's
+		Notes = 4, -- 0 - 10. 0-8 decrease amount of notes that can be rendered, 9 hides opponent's side, 10 hides your's
 		UI = 0, -- 0 - 3. 1 removes accuracy gauge, 2 removes indicators (sick, good, etc.), 3 hides the whole HUD 
 
-		Disable3D = false
+		Disable3D = true
 	},
 
 	KPS = { -- limits your keys per second
@@ -33,10 +41,10 @@ local settings = {
 
 	HoldDuration = {
 		Value = 0.05, -- in seconds
-		Random = 0.05 -- range: -25% to 100% | in seconds
+		Random = 0.035 -- range: -25% to 100% | in seconds
 	},
 
-	MoreStats = false, -- if true, stats will have autoplayer stats also, if string, it will act as its "true", but will contain that one string on top of the stats
+	MoreStats = "hey", -- if true, stats will have autoplayer stats also, if string, it will act as its "true", but will contain that one string on top of the stats
 
 	TimeLeft = 0,
 	TimePassed = 0,
@@ -94,14 +102,16 @@ local settings = {
 		["SV"] = 2,
 		["Mod Charts"] = 3,
 		["Multi-Key"] = 3,
-		["60 FPS+"] = 3,
-		["Low FPS"] = 3,
 		["Down & Up Scroll"] = 3,
-		["Start Auto Play mid-song"] = 3,
-		["Solara/Mobile"] = 3,
-		["Keep Auto-Playing while buzy"] = 3
+		["Start Auto Play during a song"] = 3,
+		["Solara/Solara/Mobile"] = 3,
+		["Keep Auto-Playing while buzy"] = 2,
+		["Boss Fights"] = 2
 	}
 }
+
+local canUseFramework = getfenv().create_comm_channel and getfenv().get_comm_channel and getfenv().run_on_actor and true
+settings.CanUseFramework = canUseFramework
 
 local global = getfenv().getgenv and getfenv().getgenv() or _G
 local key = "FFAutoPlayLib"
@@ -132,7 +142,8 @@ settings.Events = {
 	SongStopped = songStopped, -- (<CORE>)
 	Message = message, -- (text, title)
 	NoteAdded = noteAdded, -- (<NOTE>)
-	NoteRemoved = noteRemoved -- (<NOTE>)
+	NoteRemoved = noteRemoved, -- (<NOTE>)
+	FrameworkConnected = event.new() -- ()
 }
 
 local plrs = game:GetService("Players")
@@ -275,208 +286,9 @@ spawn(function()
 	delay(0, game.Destroy, workspace:WaitForChild("Map", 9e9):WaitForChild("Stages", 9e9):WaitForChild("Boss", 9e9):WaitForChild("Teams", 9e9):WaitForChild("Left", 9e9))
 end)
 
-local actions
-if run_on_actor then
-	spawn(function()
-		local test = {
-			[0] = false, -- COMMs READY
-			[1] = false, -- SV Enabled
-			[2] = false, -- Is SV
-			[3] = 0, -- hitbox offset
-			[4] = false, -- scroll speed changed?
-		}
-		
-		spawn(run_on_actor, plr:WaitForChild("PlayerScripts"):WaitForChild("ClientActor"), [==[
-local c = ...
-local renv = getrenv and getrenv() or getfenv()
-local wait = task.wait
-
-local function loadFail(reason)
-	return warn("FRAMEWORK NOT FOUND" .. (reason and ": " .. reason or ""))
-end
-
-if not renv then return loadFail("getrenv is missing in your executor environment") end
-
-local _G = renv._G
-local framework = _G.Client
-while not framework do
-	framework = _G.Client
-	wait(0.01)
-end
-
-c[0] = true
-repeat wait(0.01) until c[0] ~= true
-	
-print("FRAMEWORK COMMUNICATION IS READY")
-
-local settings = framework.SettingsHandler.Settings
-local oldSS = settings.ScrollSpeed
-
-while wait(0.01) do
-	local ss = settings.ScrollSpeed
-	c[3] = settings.HitboxOffset
-	c[4] = c[4] or ss ~= oldSS
-	oldSS = ss
-
-	local myField = framework.VSRG.GameHandler.Field
-	if myField then
-		c[1] = myField.SVCharts or false
-		
-		local game = myField.Game
-		if game and game.Metadata then
-			c[2] = game.Metadata.IsSV or false
-		end
-	else
-		c[1] = false
-		c[2] = false
-	end
-end
-]==], test)
-
-		repeat wait() until test[0]
-		actions = test
-		test[0] = false
-		
-		settings.FrameworkConnected = true
-	end)
-end
-
-local inputs = { }
-local tempConns = { }
-local vsrgConnection, vsrgConn2
-
-local scr = Enum.InputBindingType.Scriptable
-local inpFire
-
-local onInput; function onInput(v, overwrite)
-	local input
-	local laneNum = tonumber(v.Name:sub(5))
-	local start = tick()
-
-	while not input and vsrgConnection do
-		for idx, val in v:GetChildren() do
-			if val.Name:match("Gamepad") or tick() - start > 2 and val.Name:match("Keyboard") or tick() - start > 4 then
-				input = val
-				break
-			end
-		end
-		
-		if input then
-			break
-		end
-		
-		wait()
-	end
-
-	if not input then return end
-	input.Type = scr
-	
-	if not overwrite then
-		tempConns[#tempConns + 1] = input:GetPropertyChangedSignal("Type"):Connect(function()
-			input.Type = scr
-		end)
-		
-		local lastRefresh = 0
-		tempConns[#tempConns + 1] = v.ChildAdded:Connect(function()
-			local ct = tick()
-			if ct - lastRefresh > 0.02 then
-				lastRefresh = ct
-				onInput(v, true)
-			end
-		end)
-	end
-
-	inputs[laneNum] = input
-	inpFire = input.Fire
-end
-
-local function hookInputs(vsrgContext)
-	inputs = { }
-
-	vsrgConnection = vsrgContext:GetPropertyChangedSignal("Parent"):Connect(function()
-		if not vsrgContext.Parent then
-			for _, v in tempConns do
-				if v.Connected then
-					v:Disconnect()
-				end
-			end
-			
-			inputs = { }
-			vsrgConnection:Disconnect()
-			vsrgConn2:Disconnect()
-			vsrgConnection = nil
-		end
-	end)
-
-	for i, v in vsrgContext:GetChildren() do
-		onInput(v)
-	end
-
-	vsrgConn2 = vsrgContext.ChildAdded:Connect(onInput)
-end
-
-local kbVals = { }
+local mode = false
 local kbs = { }
-local function getUnrepeated(data)
-	local n = #data
-	local assignment = { }
-	local used = { }
-
-	local sortedIndices = { }
-	for i = 1, n do sortedIndices[i] = i end
-
-	sort(sortedIndices, function(a, b) return #data[a] < #data[b] end)
-
-	local backtrack; backtrack = function(idx)
-		if idx > n then return true end
-
-		local setIdx = sortedIndices[idx]
-		local candidates = { }
-
-		for _, val in ipairs(data[setIdx]) do
-			if not used[val] then
-				insert(candidates, val)
-			end
-		end
-
-		sort(candidates)
-
-		for _, val in ipairs(candidates) do
-			assignment[setIdx] = val
-			used[val] = true
-
-			if backtrack(idx + 1) then
-				return true
-			end
-
-			used[val] = nil
-			assignment[setIdx] = nil
-		end
-
-		return false
-	end
-
-	if backtrack(1) then
-		local result = { }
-		for i = 1, n do result[i] = assignment[i] end
-
-		return result
-	end
-
-	return false
-end
-
-local _fireLane
-function _fireLane(laneIndex, state)
-	local inp = inputs[laneIndex]
-	if not inp then return end
-
-	local s, e = pcall(inpFire, inp, state)
-	if not s then
-		input.Type = scr
-		_fireLane(laneIndex, state)
-	end
-end
+local KPS = 0
 
 local guiServ = game:GetService("GuiService")
 local uis = game:GetService("UserInputService")
@@ -508,24 +320,256 @@ uis.TextBoxFocusReleased:Connect(function()
 	buzy = false
 end)
 
+local bridge if canUseFramework then
+	spawn(function()
+		local actor = plr:WaitForChild("PlayerScripts"):WaitForChild("ClientActor")
+		local actorBridge = util:ActorBridge()
+
+		while not settings.UseFramework do wait(0.1) end
+
+		local conn = actorBridge.new(actor)
+
+		spawn(run_on_actor, actor, (util:HttpGetAsync(GITHUB .. "Null-Fire/refs/heads/main/Core/Loaders/Funky-Friday/FrameworkAutoplay.lua")), conn.ID) -- this will be the code that gonna be ran under an actor
+
+		local br = actorBridge.newSyncedTable(conn, {
+			[0] = false,				-- [POST] Failed
+			[1] = false,				-- [POST] Ready
+			[2] = false,				-- [BOTH] Connection test
+			[3] = { },					-- [POST] KPS per lane
+			[4] = 0,					-- [POST] KPS
+			[5] = false,				-- [POST] Playing
+
+			[6] = false,				-- [READ] Auto play
+			[7] = false,				-- [READ] Copy enemy notes
+			[8] = false,				-- [READ] KeyPress mode
+			[9] = { },					-- [READ] Keycodes
+			[10] = 0,					-- [READ] KPS limit per lane
+			[11] = 0,					-- [READ] KPS limit
+			[12] = 0,					-- [READ] Holding time
+			[13] = 0,					-- [READ] Random holding time
+			[14] = false,				-- [READ] Spray
+			[15] = 0,					-- [READ] Perfect Sick
+			[16] = { 100, 0, 0, 0, 0 },	-- [READ] Chances
+			[17] = 0,					-- [READ] Unfair range
+			[18] = false,				-- [READ] Score generator
+			[19] = false,				-- [READ] Force fair ratings
+			[20] = false,				-- [READ] Perfect timings value
+			[21] = false,				-- [READ] Maximum score per hit
+			[22] = false,				-- [READ] Never miss
+			[23] = true,				-- [READ] Use Framework
+
+			[24] = false,				-- [POST] Is SV
+			[25] = false,				-- [BOTH] Scroll speed changed
+			[26] = 0,					-- [POST] Hitbox Offset
+		})
+
+		while not br[1] and not br[0] do wait() end
+		br[2] = 1
+		while br[2] ~= 2 and not br[0] do wait() end
+		br[2] = 1
+		while br[2] ~= true and not br[0] do wait() end
+
+		if br[0] then
+			return warn("Bridge failed")
+		end
+
+		bridge = br
+		settings.Events.FrameworkConnected:Fire()
+		settings.IsFrameworkConnected = true
+
+		for i, k in kbs do
+			bridge[9][i] = k
+		end
+
+		bridge[9] = bridge[9]
+
+		while wait(1 / 10) do
+			KPS = bridge[4]
+			display.KPS = KPS
+
+			bridge[6] = settings.AutoPlay and ((not settings.PreferNativeAutoPlay) or escOpen or buzy or not onWindow or bridge[24])
+			bridge[7] = settings.CopyEnemyNotes
+			bridge[8] = mode
+			--     9
+			bridge[10] = settings.KPS.PerKey
+			bridge[11] = settings.KPS.Global
+			bridge[12] = settings.HoldDuration.Value
+			bridge[13] = settings.HoldDuration.Random
+			bridge[14] = settings.Spray
+			bridge[15] = settings.PerfectSick
+			bridge[16][1] = settings.Chances.Sick
+			bridge[16][2] = settings.Chances.Good
+			bridge[16][3] = settings.Chances.Ok
+			bridge[16][4] = settings.Chances.Bad
+			bridge[16][5] = settings.Chances.Miss
+			bridge[16] = bridge[16]
+			bridge[17] = settings.Unfair
+			bridge[18] = settings.ScoreGenerator
+			bridge[19] = settings.ForceFairRatings
+			bridge[20] = settings.PerfectTimings
+			bridge[21] = settings.MaximumScore
+			bridge[22] = settings.NeverMiss
+			bridge[23] = settings.UseFramework
+		end
+	end)
+end
+
+local inputs = { }
+local tempConns = { }
+local vsrgConnection, vsrgConn2
+
+local scr = Enum.InputBindingType.Scriptable
+local inpFire
+
+local onInput; function onInput(v, overwrite)
+	local input
+	local laneNum = tonumber(v.Name:sub(5))
+	local start = tick()
+
+	while not input and vsrgConnection do
+		for idx, val in v:GetChildren() do
+			if val.Name:match("Gamepad") or tick() - start > 2 and val.Name:match("Keyboard") or tick() - start > 4 then
+				input = val
+				break
+			end
+		end
+
+		if input then
+			break
+		end
+
+		wait()
+	end
+
+	if not input then return end
+	input.Type = scr
+
+	if not overwrite then
+		tempConns[#tempConns + 1] = input:GetPropertyChangedSignal("Type"):Connect(function()
+			input.Type = scr
+		end)
+
+		local lastRefresh = 0
+		tempConns[#tempConns + 1] = v.ChildAdded:Connect(function()
+			local ct = tick()
+			if ct - lastRefresh > 0.02 then
+				lastRefresh = ct
+				onInput(v, true)
+			end
+		end)
+	end
+
+	inputs[laneNum] = input
+	inpFire = input.Fire
+end
+
+local function hookInputs(vsrgContext)
+	inputs = { }
+
+	vsrgConnection = vsrgContext:GetPropertyChangedSignal("Parent"):Connect(function()
+		if not vsrgContext.Parent then
+			for _, v in tempConns do
+				if v.Connected then
+					v:Disconnect()
+				end
+			end
+
+			inputs = { }
+			vsrgConnection:Disconnect()
+			vsrgConn2:Disconnect()
+			vsrgConnection = nil
+		end
+	end)
+
+	for i, v in vsrgContext:GetChildren() do
+		onInput(v)
+	end
+
+	vsrgConn2 = vsrgContext.ChildAdded:Connect(onInput)
+end
+
+local kbVals = { }
+local function getUnrepeated(data)
+	local n = #data
+	local assignment = { }
+	local used = { }
+
+	local sortedIndices = { }
+	for i = 1, n do sortedIndices[i] = i end
+
+	local function sortF(a, b)
+		if #a == #b then
+			return a < b
+		end
+
+		return #a < #b
+	end
+
+	sort(sortedIndices, function(a, b) return #data[a] < #data[b] end)
+
+	local backtrack; backtrack = function(idx)
+		if idx > n then return true end
+
+		local setIdx = sortedIndices[idx]
+		local candidates = { }
+
+		for _, val in ipairs(data[setIdx]) do
+			if not used[val] then
+				insert(candidates, val)
+			end
+		end
+
+		sort(candidates, sortF)
+
+		for _, val in ipairs(candidates) do
+			assignment[setIdx] = val
+			used[val] = true
+
+			if backtrack(idx + 1) then
+				return true
+			end
+
+			used[val] = nil
+			assignment[setIdx] = nil
+		end
+
+		return false
+	end
+
+	if backtrack(1) then
+		local result = { }
+		for i = 1, n do result[i] = assignment[i] end
+
+		return result
+	end
+
+	return { }
+end
+
+local _fireLane
+function _fireLane(laneIndex, state)
+	local inp = inputs[laneIndex]
+	if not inp then return end
+
+	local s, e = pcall(inpFire, inp, state)
+	if not s then
+		input.Type = scr
+		_fireLane(laneIndex, state)
+	end
+end
+
 local keyEnums = util:Keys()
 local _keyPressLane
 function _keyPressLane(laneIndex, state)
 	if escOpen or buzy or not onWindow then
 		return _fireLane(laneIndex, state)
 	end
-	
+
 	local kb = kbs[laneIndex]
 	if not kb then
 		return _fireLane(laneIndex, state)
 	end
 
-	kb = keyEnums[kb]
-	
-	if not kb then
-		return _fireLane(laneIndex, state)
-	end
-	
 	if state then
 		keypress(kb)
 	else
@@ -533,14 +577,7 @@ function _keyPressLane(laneIndex, state)
 	end
 end
 
-local mode = false
-local function fireLane(...)
-	if mode then
-		_keyPressLane(...)
-	else
-		_fireLane(...)
-	end
-end
+local fireLane = _fireLane
 
 local kbsRefreshing = false
 local ekc = Enum.KeyCode
@@ -548,13 +585,22 @@ local ekc = Enum.KeyCode
 local function refreshKbs()
 	wait()
 	if kbsRefreshing then return end
-	
+
 	kbsRefreshing = true
 	kbs = getUnrepeated(kbVals)
 	for i, v in kbs do
-		kbs[i] = ekc:FromName(v)
+		local k = keyEnums[ekc:FromName(v)]
+		kbs[i] = k
+
+		if bridge and k then
+			bridge[9][i] = k
+		end
 	end
-	
+
+	if bridge then
+		bridge[9] = bridge[9]
+	end
+
 	wait()
 	kbsRefreshing = false
 end
@@ -562,7 +608,6 @@ end
 local laneStates = { }
 local laneHitIndexes = { }
 local perLaneKPS = { }
-local KPS = 0
 local lastKeyHit = 0
 
 local function appendKPS(lane)
@@ -742,14 +787,14 @@ local dlanes = display.Lanes
 local function flushRenderQueue(queue, isMine)
 	local maxRendersAllowed = calcRender(isMine)
 	local canRender = maxRendersAllowed - alreadyRendered[isMine]
-	
+
 	for i = min(canRender, #queue), 1, -1 do
 		local note = remove(queue, i)
 		note.Visible = true
-			
+
 		alreadyRendered[isMine] += 1
 	end
-	
+
 	dlanes[boolIdx[isMine]].NotesVisible = alreadyRendered[isMine]
 	display.NotesVisible = dlanes[boolIdx[true]].NotesVisible + dlanes[boolIdx[false]].NotesVisible
 end
@@ -759,7 +804,7 @@ noteAdded:Connect(function(note)
 	local queue = renderQueue[isMine]
 	local note = note.Note
 	local maxRendersAllowed = calcRender(isMine)
-	
+
 	note.Visible = notesperf <= 0
 	insert(queue, note)
 	flushRenderQueue(queue, isMine)
@@ -768,14 +813,14 @@ end)
 noteRemoved:Connect(function(note)
 	local isMine = note.IsMine
 	local queue = renderQueue[isMine]
-	
+
 	local found = find(queue, note.Note)
 	if found then
 		remove(queue, found)
 	else
 		alreadyRendered[isMine] -= 1
 	end
-	
+
 	flushRenderQueue(queue, isMine)
 end)
 
@@ -837,21 +882,21 @@ local function getMySide()
 end
 
 local su, si = pcall(getMySide)
-if su then
+if su and si then
 	side = si
 end
 
 spawn(function()
 	while true do
 		su, si = pcall(getMySide)
-		if su then
-			wait(5)
-			
+		if su and si then
+			wait(1)
+
 			if not settings.Playing then
 				side = si
 			end
 		else
-			wait(1)
+			wait(0.1)
 		end
 	end
 end)
@@ -861,6 +906,8 @@ local function onNote(note, data, sharedData, isNew, s)
 	local sprite = note:WaitForChild("LayeredSprite"):WaitForChild("1")
 	local isBlack = sprite.ImageColor3 == black
 
+	local uiGr = sprite:WaitForChild("UIGradient", 0.025)
+
 	local n = dataIndex[isMine] .. "Notes"
 	local n2 = dataIndex[isMine] .. "BlackNotes"
 
@@ -868,7 +915,7 @@ local function onNote(note, data, sharedData, isNew, s)
 	sharedData[n] += 1
 	sharedData[n2] += isBlack and isMine and 1 or 0
 
-	local isGood = (not isBlack or sharedData[n2] / sharedData[n] > 0.75) and not find(badNoteAssets, (sprite.Image:gsub("[\n\r\f\t \0]", "")))
+	local isGood = (uiGr and uiGr.Transparency.Keypoints[1].Value ~= 1 or not uiGr) and note.Visible and (not isBlack or sharedData[n2] / sharedData[n] > 0.75) and not find(badNoteAssets, (sprite.Image:gsub("[\n\r\f\t \0]", "")))
 	local toInsert
 	if isGood then
 		toInsert = data.Notes
@@ -878,14 +925,12 @@ local function onNote(note, data, sharedData, isNew, s)
 
 	local catName = boolIdx[isMine]
 	local cat = dlanes[catName]
-	local rolled = rollChance()
-
 	local destroying = event.new()
+	local rolled = rollChance()
 	local noteData = {
 		Note = note,
 		Rolled = rolled,
 		HitDistance = spr and (rolled == "Sick" and (rng * 0.075) - 0.025 - offsetOffset or max(offsets[rolled] - hitOffset0, 0) + hitOffset02 + (rng * hitOffset01)) or offsets[rolled] or hitOffset01,
-		PSickAdjust = 0,
 		IsBad = not isGood,
 		IsNew = isNew,
 		IsMine = isMine,
@@ -925,6 +970,7 @@ local function onNote(note, data, sharedData, isNew, s)
 	cat.NotesRendered -= 1
 	display.NotesRendered -= 1
 	rendered -= m
+	noteData.Hit = true
 
 	noteRemoved:Fire(noteData)
 	destroying:Fire()
@@ -936,21 +982,179 @@ local function onNote(note, data, sharedData, isNew, s)
 	end
 end
 
-local function labelAdded(laneNum, label, cons)
-	local textL = label:WaitForChild("Text", 9e9)
-	kbVals[laneNum] = kbVals[laneNum] or { }
+local keybindConversionTable = {
+	["rbxassetid://74240184806752"] = "B",
+	["rbxassetid://103833570390385"] = "LeftAlt",
+	["rbxassetid://84928053516510"] = "T",
+	["rbxassetid://118154874008577"] = "Eight",
+	["rbxassetid://124296271633821"] = "Four",
+	["rbxassetid://82538882842843"] = "C",
+	["rbxassetid://88664182995815"] = "P",
+	["rbxassetid://102727136552610"] = "K",
+	["rbxassetid://120654253925338"] = "Tab",
+	["rbxassetid://118934070598089"] = "BackSlash",
+	["rbxassetid://76790652760322"] = "U",
+	["rbxassetid://97875781838959"] = "Seven",
+	["rbxassetid://73737606937170"] = "BackSlash",
+	["rbxassetid://74201786595324"] = "Return",
+	["rbxassetid://117056368827812"] = "A",
+	["rbxassetid://71797374210606"] = "B",
+	["rbxassetid://72710523580760"] = "Minus",
+	["rbxassetid://134840693415879"] = "Slash",
+	["rbxassetid://93529738918008"] = "I",
+	["rbxassetid://96276376151138"] = "MouseWheel",
+	["rbxassetid://121167459905524"] = "G",
+	["rbxassetid://80336371710031"] = "Equals",
+	["rbxassetid://133737689745106"] = "Two",
+	["rbxassetid://93170822046983"] = "Left",
+	["rbxassetid://89764155405691"] = "Space",
+	["rbxassetid://70745421534594"] = "RightShift",
+	["rbxassetid://70940498695801"] = "N",
+	["rbxassetid://134453542370649"] = "MouseLeftButton",
+	["rbxassetid://105304552225188"] = "J",
+	["rbxassetid://77246949610418"] = "LeftBracket",
+	["rbxassetid://108618186995505"] = "D",
+	["rbxassetid://116343842082255"] = "Z",
+	["rbxassetid://92134154592936"] = "M",
+	["rbxassetid://134893867998488"] = "C",
+	["rbxassetid://73897952889874"] = "Up",
+	["rbxassetid://98159144653775"] = "LeftAlt",
+	["rbxassetid://98332276730837"] = "MousePosition",
+	["rbxassetid://122218623301349"] = "One",
+	["rbxassetid://110882385671303"] = "Quote",
+	["rbxassetid://111147051811336"] = "L",
+	["rbxassetid://92827049116197"] = "LeftControl",
+	["rbxassetid://81820256521313"] = "I",
+	["rbxassetid://78842430541437"] = "Q",
+	["rbxassetid://92383953543805"] = "X",
+	["rbxassetid://79569752543462"] = "V",
+	["rbxassetid://115983763764735"] = "Space",
+	["rbxassetid://95344243159989"] = "V",
+	["rbxassetid://75624002057911"] = "RightBracket",
+	["rbxassetid://103470608391752"] = "Y",
+	["rbxassetid://111395652448359"] = "Comma",
+	["rbxassetid://76798444457243"] = "E",
+	["rbxassetid://104398689526274"] = "A",
+	["rbxassetid://80044456855672"] = "D",
+	["rbxassetid://104506943002977"] = "MouseMiddleButton",
+	["rbxassetid://103541450758854"] = "Nine",
+	["rbxassetid://84276065519842"] = "Zero",
+	["rbxassetid://108606980704267"] = "Escape",
+	["rbxassetid://121406042598339"] = "Six",
+	["rbxassetid://134661708600022"] = "Four",
+	["rbxassetid://135509714173919"] = "MouseWheel",
+	["rbxassetid://94325811716381"] = "Zero",
+	["rbxassetid://84445570401620"] = "T",
+	["rbxassetid://94871807316049"] = "X",
+	["rbxassetid://118186771648691"] = "Down",
+	["rbxassetid://102976382579175"] = "E",
+	["rbxassetid://137785336022756"] = "F",
+	["rbxassetid://134561665832722"] = "K",
+	["rbxassetid://90030362564732"] = "G",
+	["rbxassetid://87081803070385"] = "Comma",
+	["rbxassetid://79980400196669"] = "Period",
+	["rbxassetid://84838695691184"] = "Three",
+	["rbxassetid://71234710698800"] = "J",
+	["rbxassetid://122607321919048"] = "Equals",
+	["rbxassetid://89069980957897"] = "Q",
+	["rbxassetid://125930299934408"] = "Tab",
+	["rbxassetid://105645092608912"] = "Return",
+	["rbxassetid://82165867267635"] = "Minus",
+	["rbxassetid://71889030564789"] = "Two",
+	["rbxassetid://135586063697514"] = "Five",
+	["rbxassetid://138621289635525"] = "Three",
+	["rbxassetid://81758762928714"] = "H",
+	["rbxassetid://104434335592978"] = "Six",
+	["rbxassetid://117793273384123"] = "N",
+	["rbxassetid://80966158840089"] = "R",
+	["rbxassetid://115416894165573"] = "One",
+	["rbxassetid://91471231368645"] = "Right",
+	["rbxassetid://114599863405615"] = "M",
+	["rbxassetid://125164090215512"] = "S",
+	["rbxassetid://78963800528156"] = "U",
+	["rbxassetid://94696199282401"] = "Backspace",
+	["rbxassetid://97142677621868"] = "Eight",
+	["rbxassetid://91918700897573"] = "Seven",
+	["rbxassetid://139241682501673"] = "MouseLeftButton",
+	["rbxassetid://138197215401985"] = "R",
+	["rbxassetid://77623295463078"] = "H",
+	["rbxassetid://88143811733942"] = "W",
+	["rbxassetid://94423893574799"] = "Semicolon",
+	["rbxassetid://85918269651235"] = "RightShift",
+	["rbxassetid://134576521694894"] = "Escape",
+	["rbxassetid://104550025350648"] = "RightBracket",
+	["rbxassetid://91169200639336"] = "MouseRightButton",
+	["rbxassetid://128602121339347"] = "L",
+	["rbxassetid://112705697052895"] = "Quote",
+	["rbxassetid://74661262421333"] = "Right",
+	["rbxassetid://95974057320489"] = "MouseMiddleButton",
+	["rbxassetid://83681913510182"] = "F",
+	["rbxassetid://86421726145705"] = "O",
+	["rbxassetid://84613979245106"] = "Period",
+	["rbxassetid://106886604825861"] = "LeftBracket",
+	["rbxassetid://79218337335602"] = "Z",
+	["rbxassetid://95075536667694"] = "Semicolon",
+	["rbxassetid://128752908798496"] = "LeftControl",
+	["rbxassetid://128940969777614"] = "Backspace",
+	["rbxassetid://134565645380672"] = "S",
+	["rbxassetid://123246874130197"] = "Slash",
+	["rbxassetid://77313799643884"] = "Down",
+	["rbxassetid://138433132203807"] = "P",
+	["rbxassetid://116104736435064"] = "Nine",
+	["rbxassetid://116965407895701"] = "O",
+	["rbxassetid://136543253392020"] = "Up",
+	["rbxassetid://82730120866630"] = "Left",
+	["rbxassetid://106003416234413"] = "MouseRightButton",
+	["rbxassetid://91941670549554"] = "Five",
+	["rbxassetid://91700639605543"] = "Y",
+	["rbxassetid://136947297277727"] = "W",
+}
 
+local function labelS1(laneNum, label, cons)
+	local textL = label:WaitForChild("Text", 10)
+	if not textL then return end
+
+	kbVals[laneNum] = kbVals[laneNum] or { }
 	local myIdx = #kbVals[laneNum] + 1
-	kbVals[laneNum][myIdx] = textL.Text
+
+	if textL.Text:gsub("\n\r\f\t \0", "") ~= "" then
+		kbVals[laneNum][myIdx] = textL.Text
+	end
 
 	cons[#cons + 1] = textL:GetPropertyChangedSignal("Text"):Connect(function()
-		if textL.TextTransparency >= 0.95 then return end
-		
+		if textL.TextTransparency >= 0.95 or textL.Text:gsub("\n\r\f\t \0", "") == "" then return end
+
 		kbVals[laneNum][myIdx] = textL.Text
 		refreshKbs()
 	end)
 
 	refreshKbs()
+end
+
+local function labelS2(laneNum, label, cons)
+	local image = label:WaitForChild("Image", 10)
+	if not image then return end
+
+	kbVals[laneNum] = kbVals[laneNum] or { }
+	local myIdx = #kbVals[laneNum] + 1
+
+	if keybindConversionTable[image.Image] then
+		kbVals[laneNum][myIdx] = keybindConversionTable[image.Image]
+	end
+
+	cons[#cons + 1] = image:GetPropertyChangedSignal("Image"):Connect(function()
+		if image.ImageTransparency >= 0.95 or not keybindConversionTable[image.Image] then return end
+
+		kbVals[laneNum][myIdx] = keybindConversionTable[image.Image]
+		refreshKbs()
+	end)
+
+	refreshKbs()
+end
+
+local function labelAdded(laneNum, label, cons)
+	spawn(labelS1, laneNum, label, cons)
+	spawn(labelS2, laneNum, label, cons)
 end
 
 local function onLane(lane, data, sharedData, side)
@@ -986,12 +1190,12 @@ local function onLane(lane, data, sharedData, side)
 		myData.IsDownScroll = isDownS(myData)
 		sortLane(myData)
 	end
-	
+
 	local cons = { }
 	cons[#cons + 1] = notes.ChildAdded:Connect(function(v)
 		onNote(v, myData, sharedData, true, side)
 	end)
-	
+
 	local labels = lane:WaitForChild("Labels", 9e9)
 	for i, v in labels:GetChildren() do
 		spawn(labelAdded, laneNum, v, cons)
@@ -1000,7 +1204,7 @@ local function onLane(lane, data, sharedData, side)
 	cons[#cons + 1] = labels.ChildAdded:Connect(function(v)
 		spawn(labelAdded, laneNum, v, cons)
 	end)
-	
+
 	delay(0.1, refreshKbs)
 
 	sharedData.StoppedWorking:Wait()
@@ -1033,8 +1237,12 @@ local modChart = false
 local isSV = false
 local doSV = false
 
+local function tonum(n)
+	return tonumber(n) or n == true and 1 or 0
+end
+
 local ho = settings.HitOffset
-local psick = settings.PerfectSick
+local psick = tonum(settings.PerfectSick)
 local hdv = settings.HoldDuration.Value
 local hdr = settings.HoldDuration.Random
 local ap = settings.AutoPlay
@@ -1066,16 +1274,17 @@ spawn(function()
 		if onlySick then
 			newChances.Sick = nil
 		end
-		
+
 		mode = keypress and keyrelease and settings.PressKeyMode
+		fireLane = mode and _keyPressLane or _fireLane
 
 		sve = settings.SVEnabled
-		doSV = actions and actions[1] and actions[2] or not actions and (isSV or alwaysSV) and sve
+		doSV = (isSV or alwaysSV) and sve
 		ch = newChances
-		ho = actions and actions[3] / 1000 or settings.HitOffset
+		ho = bridge and bridge[26] / 1000 or settings.HitOffset
 		spr = settings.Spray
 		notesperf = settings.Performance.Notes
-		psick = settings.PerfectSick
+		psick = tonum(settings.PerfectSick)
 		hdv = settings.HoldDuration.Value
 		hdr = settings.HoldDuration.Random
 		ap = settings.AutoPlay
@@ -1084,10 +1293,6 @@ spawn(function()
 		kpsK, kpsG = settings.KPS.PerKey, settings.KPS.Global
 		if kpsK == 0 then kpsK = inf end
 		if kpsG == 0 then kpsG = inf end
-		
-		if not settings.Playing and actions then
-			actions[4] = false
-		end
 	end
 end)
 
@@ -1123,7 +1328,7 @@ local canHit; canHit = function(note, data, far)
 	local behind = isBehind(data, x, y)
 
 	dist -= ho / lerp(1, 1.08, abs(ho))
-	
+
 	if dist < 0 then
 		dist = -dist
 		behind = not behind
@@ -1135,36 +1340,25 @@ local canHit; canHit = function(note, data, far)
 		if far then
 			return dist <= missOffset2
 		else
-			local forceSick = false
-
-			for i, v in data.BadNotes do
-				local d, b = canHit(v, data)
-				forceSick = forceSick or b and d <= missOffset and 1
-
-				if b and d < missOffset or not b and d < dist then
-					return false, behind, dist, false, false
-				end
-			end
-
-			local rolled = not forceSick and note.Rolled or "FSick"
-			local sick = rolled == "Sick" or rolled == "FSick"
+			local rolled = note.Rolled
+			local sick = rolled == "Sick"
 
 			if doSV or modChart then
 				if behind and sick then
-					return true, true, dist, false, false
+					return true, true, dist, false, 0
 				end
 
 				if (modChart or sick) and not doSV then
-					return rolled ~= "Miss" and (sick and dist <= sickOffset2 or dist <= note.HitDistance / (doSV and 1.5 or 1)), false, dist, sick, forceSick or modChart and 0.25 or 0
+					return rolled ~= "Miss" and (sick and dist <= sickOffset2 or dist <= note.HitDistance / (doSV and 1.5 or 1)), false, dist, sick, modChart and 0.25 or 0
 				else
-					return false, false, dist, false, false
+					return false, false, dist, false, 0
 				end
 			else
 				if behind then
-					return dist <= badOffset, true, dist, dist <= sickOffset, false
+					return dist <= badOffset, true, dist, dist <= sickOffset, 0
 				end
 
-				return rolled ~= "Miss" and (rolled == "FSick" and dist <= sickOffset or sick and sve and SVD ~= 0 and dist <= note.HitDistance / ((SVD + 1.25) / 2) or (not sve or SVD == 0) and dist <= note.HitDistance), false, dist, sick, forceSick
+				return rolled ~= "Miss" and (sick and sve and SVD ~= 0 and dist <= note.HitDistance / ((SVD + 1.25) / 2) or (not sve or SVD == 0) and dist <= note.HitDistance), false, dist, sick, 0
 			end
 		end
 	end
@@ -1205,16 +1399,15 @@ end
 local one = UDim2.fromScale(1, 1)
 local playLane
 
-local function hitNote(note, data, dist, sick, force)
+local function hitNote(note, data, dist, sick)
 	local Note = note.Note
-	local s = force or psick
 	local isBehind = Note.Position.Y.Scale < data.Receptor.Position.Y.Scale + 0.5
 	if data.IsDownScroll then
 		isBehind = not isBehind
 	end
 
-	if sick and s and s > 0 then
-		local t = isBehind and (s <= 1 and 0 or (sickOffset - dist) * (s - 1) - (0.001 - lastOffset)) or (s <= 1 and (dist * s) + (lastOffset / 1.5) or (dist + (sickOffset * (s - 1)) - (0.001 + (lastOffset * 2))))
+	if sick and psick and psick > 0 then
+		local t = isBehind and (psick <= 1 and 0 or (sickOffset - dist) * (psick - 1) - (0.001 - lastOffset)) or (psick <= 1 and (dist * psick) + (lastOffset / 1.5) or (dist + (sickOffset * (psick - 1)) - (0.001 + (lastOffset * 2))))
 		if t > 0 then
 			wait(t)
 		end
@@ -1276,10 +1469,10 @@ function playLane(lane)
 	local toRemove = { }
 	for i = 1, #notes do
 		local note = notes[i]
-		local hit, far, dist, sick, force = canHit(note, lane)
+		local hit, far, dist, sick = canHit(note, lane)
 		if hit then
 			toRemove[#toRemove + 1] = i
-			defer(hitNote, note, lane, dist, sick, force)
+			defer(hitNote, note, lane, dist, sick)
 		else
 			break
 		end
@@ -1358,7 +1551,7 @@ end
 
 local function SVDTC(first)
 	local mySongId = songId
-	
+
 	SVD += 1
 
 	isSV = SVD >= 4
@@ -1374,11 +1567,11 @@ end
 
 spawn(function()
 	while true do
-		repeat wait(0.1) until settings.Playing or actions
+		repeat wait(0.1) until settings.Playing
 
 		local lastGlobal = globalScrollSpeed
 		local first = true
-		while wait(0.15) and re:Wait() and settings.Playing and not actions do
+		while wait(0.15) and re:Wait() and settings.Playing and not (bridge and bridge[5] and settings.UseFramework) do
 			local jump = globalScrollSpeed / lastGlobal
 			lastGlobal = globalScrollSpeed
 			globalScrollSpeedBuffer = { }
@@ -1387,10 +1580,6 @@ spawn(function()
 				spawn(SVDTC, first)
 				first = false
 			end
-		end
-		
-		if actions then
-			break
 		end
 	end
 end)
@@ -1507,7 +1696,7 @@ songStarted:Connect(function(sharedData)
 	if hud:FindFirstChild("Stats") then
 		spawn(statsAdded, hud.Stats, cons)
 	end
-	
+
 	local sideSet = false
 	cons[#cons + 1] = hud.ChildAdded:Connect(function(child)
 		if child.Name == "Stats" then
@@ -1535,6 +1724,11 @@ songStarted:Connect(function(sharedData)
 				end
 			end
 		end
+	end)
+
+	spawn(function()
+		wait(5)
+		sideSet = true
 	end)
 
 	local working = true
@@ -1634,21 +1828,27 @@ local function onWindow(window)
 	end
 
 	while window.Parent do
+		if bridge and bridge[5] and bridge[6] and settings.UseFramework then
+			wait(1 / 30)
+			continue
+		end
+
 		local needsFlush = false
-		if actions and actions[4] then
-			actions[4] = false
+		if bridge and bridge[25] then
+			bridge[25] = false
+
+			globalScrollSpeed = 0
+			globalScrollSpeedBuffer = { }
 			needsFlush = true
-			
+
 			for _, field in sharedData.Fields do
 				for _, lane in field.Lanes do
 					lane.ScrollSpeed = 0
-					lane.ScrollSpeedBuffer = { }
-					globalScrollSpeed = 0
-					globalScrollSpeedBuffer = { }
+					lane.ScorllSpeedBuffer = { }
 				end
 			end
 		end
-		
+
 		local myField = sharedData.Fields[side]
 		local oppositeField = sharedData.Fields[side == "Left" and "Right" or "Left"]
 
@@ -1661,7 +1861,7 @@ local function onWindow(window)
 						break
 					end
 				end
-				
+
 				if mineHasNotes then
 					break
 				end
@@ -1683,14 +1883,14 @@ local function onWindow(window)
 			spawn(processLane, v, sharedData, oppositeField == targetField)
 		end
 
-		while finishes ~= need do
-			fe:Wait()
-		end
-		
 		if needsFlush then
 			for i, v in renderQueue do
 				flushRenderQueue(v, i)
 			end
+		end
+
+		while finishes ~= need do
+			fe:Wait()
 		end
 	end
 
