@@ -79,6 +79,7 @@ local values = {
 	
 	AutoPlay = {
 		PickCurrency = false,
+		FarmDocuments = false,
 		Enabled = false,
 		Speed = 0
 	},
@@ -89,7 +90,8 @@ local values = {
 		LightSources = false,
 		Currency = false,
 		Items = false,
-		Keycards = false
+		Keycards = false,
+		Documents = false
 	},
 
 	Anti = {
@@ -122,6 +124,7 @@ local values = {
 		Bottomfeeder = false,
 		LockerClaustrophobia = false, -- TODO
 		DontDeletePande = false,
+		RatRace = false,
 
 		Damage = false,
 		ADs = false
@@ -318,7 +321,8 @@ end
 
 local endingRoomNames = {
 	["ModifierEnding"] = true,
-	["SearchlightsEnding"] = true
+	["SearchlightsEnding"] = true,
+	["BPlotEnding"] = true
 }
 
 if #allRooms > 0 then
@@ -526,6 +530,9 @@ end })
 gmFuncs[#gmFuncs + 1] = modifierOnly:AddToggle("8", { Text = "Anti A200", Callback = function(val)
 	values.Anti.A200 = val
 end })
+gmFuncs[#gmFuncs + 1] = modifierOnly:AddToggle("9", { Text = "Anti Rat Race", Tooltip = "This makes your character act a bit weird", Callback = function(val)
+	values.Anti.RatRace = val
+end })
 
 local experemental = anti:AddRightGroupbox("EX", { Text = "Experemental" })
 experemental:AddLabel({ Text = "Most of functions require high level executors, so they won't work on Solara / Xeno / JJSploit\nAlso those functions are <b>experemental</b>, means that they MIGHT cause issues. <b><font color=\"#F00\">Use at your own risk!</font></b>" })
@@ -630,6 +637,10 @@ autoPlay:AddCheckBox("2", { Text = "Pick Currency", Value = false, Callback = fu
 	values.AutoPlay.PickCurrency = val
 end })
 
+autoPlay:AddCheckBox("4", { Text = "Pick Documents", Value = false, Callback = function(val)
+	values.AutoPlay.FarmDocuments = val
+end })
+
 autoPlay:AddSlider("3", { Text = "Auto play tween speed", Value = 0, Min = 0, Max = 128, Callback = function(val)
 	values.AutoPlay.Speed = val
 end })
@@ -657,7 +668,7 @@ autoplayFunctions[looting:AddDropdown("2", { Text = "Allowed Loot List", Values 
 	for i, v in vals do
 		values.AutoPick[i:gsub(" ", "")] = v
 	end
-end })] = 1
+end })] = { Currency = true, Documents = true }
 
 looting:AddSeparator()
 autoplayFunctions[looting:AddToggle("3", { Text = "Auto Pull Switches", Value = false, Callback = function(val)
@@ -923,11 +934,13 @@ local tables = {
 	Landmines = { },
 	Dwellers = { },
 	Lockers = { },
-
+	
+	SpecialItems = { },
 	Currency = { },
 	Cards = { },
 	LightItems = { },
-	Items = { }
+	Items = { },
+	Documents = { }
 }
 
 local bannedInstances = { }
@@ -1046,7 +1059,7 @@ local bruteforceLock do
 		if buzy then return "Already in process" end
 		if unlocked[lock] then return "Already unlocked" end
 		
-		unlocked[lock] = lock.Parent:FindFirstChild("OpenValue") and lock.Parent.OpenValue.Value or false
+		unlocked[lock] = lock and lock.Parent and lock.Parent:FindFirstChild("OpenValue") and lock.Parent.OpenValue.Value or false
 		if unlocked[lock] then return "Already unlocked" end
 
 		local rf = lock:WaitForChild("RemoteFunction", ping + 0.1)
@@ -1516,7 +1529,7 @@ local currentElevator
 
 do -- autoplay
 	local specialRooms = {
-		["ModifierEnding"] = function(r)
+		["ModifierEnding"] = function(self, r)
 			local int = r:FindFirstChild("Interactables")
 			if int then
 				local endMods = int:FindFirstChild("EndModifiers")
@@ -1544,7 +1557,7 @@ do -- autoplay
 				end
 			end
 		end,
-		["SearchlightsEnding"] = function(r)
+		["SearchlightsEnding"] = function(self, r)
 			local triggers = r:FindFirstChild("Triggers")
 			if not triggers then return end
 			
@@ -1612,15 +1625,27 @@ do -- autoplay
 	}
 	
 	local function autoplayLoop()
+		local first = getClosest(cleanupTable(tables.SpecialItems))
+		if first then
+			return spawn(teleport, first.Parent:GetPivot(), values.AutoPlay.Speed)
+		end
+
+		if values.AutoPlay.FarmDocuments then
+			first = getClosest(cleanupTable(tables.Documents))
+			if first then
+				return spawn(teleport, first.Parent:GetPivot(), values.AutoPlay.Speed)
+			end
+		end
+
 		if values.AutoPlay.PickCurrency then
-			local first = getClosest(cleanupTable(tables.Currency))
+			first = getClosest(cleanupTable(tables.Currency))
 			if first then
 				return spawn(teleport, first.Parent:GetPivot(), values.AutoPlay.Speed)
 			end
 		end
 		
 		local gens = cleanupTable(tables.Generators)
-		local first = #gens > 1 and getClosest(gens)
+		first = #gens > 1 and getClosest(gens)
 		if first then
 			spawn(teleport, first:GetPivot(), values.AutoPlay.Speed)
 			return fixGenerator(first)
@@ -1636,6 +1661,15 @@ do -- autoplay
 		end
 		
 		local special = specialRooms[currentRoom.Name]
+		if not special then
+			local int = currentRoom:FindFirstChild("Interactables")
+			if int then
+				if int:FindFirstChild("EndModifiers") or int:FindFirstChild("EndRun") then
+					special = specialRooms.ModifierEnding
+				end
+			end
+		end
+		
 		if special then
 			local ov = currentRoom:FindFirstChild("Entrances")
 			if ov then
@@ -1645,7 +1679,7 @@ do -- autoplay
 				end
 			end
 			
-			return special(currentRoom)
+			return special(specialRooms, currentRoom)
 		end
 		
 		tpAndOpen()
@@ -1680,7 +1714,7 @@ for i, ch in lighting:GetChildren() do
 end
 
 local erasePrefixes = { "Big", "Large", "Normal", "Medium", "Small", "Shop", "Crate", "Box", "Chest", "Ridge" }
-local alwaysCanCarry = { "card", "password" }
+local alwaysCanCarry = { "card", "password", "modifierstar" }
 
 local function getName(model, type)
 	local name = model.Name:gsub(" ", "")
@@ -1698,7 +1732,7 @@ local function getName(model, type)
 	elseif n == "petbunny" then
 		return "Bunny"
 	elseif n:match("sprint") then
-		return "Spr-INT"
+		return "SPR-INT"
 	elseif n:match("neostyk") then
 		return "NeoStyk"
 	elseif n == "model" then
@@ -1709,6 +1743,11 @@ local function getName(model, type)
 		return "Heal"
 	elseif n == "intensityincrease" then
 		return "Soul"
+	end
+	
+	local dname = model:GetAttribute("DisplayName")
+	if dname then
+		return dname:sub(1, 1):upper() .. dname:sub(2)
 	end
 
 	local semi = other:Smart(name)
@@ -1724,8 +1763,8 @@ local function canCarry(item)
 
 	local eq = equipableItems:FindFirstChild(itemName)
 	local max = item:GetAttribute("Charge") or item:GetAttribute("Uses") or eq and eq:GetAttribute("MaxStack")
-	local item = pfolder.Inventory:FindFirstChild(itemName) or pfolder:FindFirstChild(itemName) or pfolder.Inventory:FindFirstChild(oItemName) or pfolder:FindFirstChild(oItemName) or itemName:lower():match("battery") and pfolder:FindFirstChild("Batteries")
-	max = max or item and item.Parent == pfolder and 5 or false
+	local item = pfolder.Inventory:FindFirstChild(itemName) or pfolder:FindFirstChild(itemName) or pfolder.Inventory:FindFirstChild(oItemName) or pfolder:FindFirstChild(oItemName) or itemName:lower():match("battery") and pfolder:FindFirstChild("Batteries") or itemName:lower():match("neostyk") and pfolder:FindFirstChild("NeoStyk")
+	max = item and pfolder:FindFirstChild("Max" .. item.Name) and pfolder["Max" .. item.Name].Value or max or item and item.Parent == pfolder and 5 or false
 
 	if item then
 		if max then
@@ -1986,22 +2025,21 @@ do
 		if values.Automation.Hide and #nodeMonsters > 0 and camera then
 			if not values.Automation.UseLockers then
 				if not isSafe(charPos) then
-					playerSpoofer.Enabled = true
-					playerSpoofer.OffsetCFrame = cfr(0, 200, 0)
+					playerSpoofer.OffsetCFrame = cfr((random() - 0.5) * 20, 200, (random() - 0.5) * 20)
 					autohiding = true
 				else
-					playerSpoofer.Enabled = false
 					playerSpoofer.OffsetCFrame = nil
 				end
 			else
-				playerSpoofer.Enabled = false
 				playerSpoofer.OffsetCFrame = nil
 				-- TODO: make it use a locker
 			end
 		else
-			playerSpoofer.Enabled = false
 			playerSpoofer.OffsetCFrame = nil
 		end
+		
+		playerSpoofer.Enabled = autohiding or values.Anti.RatRace
+		playerSpoofer.Velocity = values.Anti.RatRace and v3(0, 0, 0) or false
 		
 		if values.Other.BetterDoors then
 			local toRemove = { }
@@ -2044,21 +2082,25 @@ do
 				
 				if not originalParents[v] then
 					originalParents[v] = v.Parent
-
-					local room = v
-					while true do
-						local next = room:FindFirstAncestorOfClass("Model")
-						if next then
-							room = next
-						else
-							break
+					
+					if v:IsDescendantOf(roomsFolder) then
+						local room = v
+						while true do
+							local next = room:FindFirstAncestorOfClass("Model")
+							if next then
+								room = next
+							else
+								break
+							end
 						end
-					end
 
-					theirRooms[v] = room
+						theirRooms[v] = room
+					else
+						theirRooms[v] = v.Parent
+					end
 				end
 
-				if theirRooms[v] == nil or not theirRooms[v]:IsDescendantOf(roomsFolder) then
+				if theirRooms[v] == nil or not theirRooms[v]:IsDescendantOf(game) then
 					theirRooms[v] = nil
 					originalParents[v] = nil
 					insert(toRemove, idx)
@@ -2167,6 +2209,15 @@ do
 					end
 				end
 			end
+			
+			if values.AutoPick.Items or values.AutoPlay.Enabled then
+				for i, v in cleanupTable(tables.SpecialItems) do
+					local model = v:FindFirstAncestorOfClass("Model")
+					if model and canCarry(model) then
+						fpp(v, 1, true, ping + 0.1)
+					end
+				end
+			end
 
 			if values.AutoPick.Items then
 				for i, v in cleanupTable(tables.Items) do
@@ -2191,6 +2242,15 @@ do
 					local model = v:FindFirstAncestorOfClass("Model")
 					if model and canCarry(model) then
 						fpp(v, 1, true, ping + 0.3)
+					end
+				end
+			end
+			
+			if values.AutoPick.Documents then
+				for i, v in cleanupTable(tables.Documents) do
+					local model = v:FindFirstAncestorOfClass("Model")
+					if model and canCarry(model) then
+						fpp(v, 1, true, ping + 0.1)
 					end
 				end
 			end
@@ -2297,7 +2357,7 @@ end)
 
 local function isLightSource(modelName)
 	modelName = modelName:lower()
-	return modelName:match("light") or modelName:match("lantern") or modelName:match("flash")
+	return modelName:match("light") or modelName:match("lantern") or modelName:match("flash") or modelName:match("beacon")
 end
 
 local rotations = {
@@ -2530,8 +2590,6 @@ local function onInstance(v : Instance, alreadyExisted)
 		if pn == "ProxyPart" and p.Parent.ClassName == "Model" then
 			local model = p.Parent
 			
-			print(model:GetFullName())
-			
 			local name = model.Name
 			local nl = name:lower()
 			local it = (model:GetAttribute("InteractionType") or ""):lower()
@@ -2586,7 +2644,40 @@ local function onInstance(v : Instance, alreadyExisted)
 					insert(tables.Cards, v)
 				elseif type == "Item" then
 					if model.Parent.Name == "DroppedItems" or model:GetAttribute("Price") then return end
-					insert(tables[(isLight and "Light" or "") .. "Items"], v)
+					if name:match("Document") then
+						local room = currentRoom
+						while room == currentRoom do wait(0.1) end
+						
+						if v:IsDescendantOf(workspace) and not model:GetAttribute("Price") then
+							insert(tables.Documents, v)
+						end
+						
+						return
+					end
+					
+					local nonSpecial = not isLight and (rstorage:FindFirstChild(model.Name, true) or rstorage:FindFirstChild(model.Name .. "Pickup", true) or rstorage:FindFirstChild("Dropped" .. model.Name, true)) or name:lower():match("batter") or name:lower():match("neostyk")
+					if typeof(nonSpecial) == "Instance" and nonSpecial.Parent.Name == "Interactions" then
+						nonSpecial = false
+					end
+					
+					insert(tables[(isLight and "Light" or not nonSpecial and "Special" or "") .. "Items"], v)
+				elseif type == "Interactable" then
+					if name:match("Document") then
+						local room = currentRoom
+						while room == currentRoom do wait(0.1) end
+
+						if v:IsDescendantOf(workspace) and not model:GetAttribute("Price") then
+							insert(tables.Documents, v)
+						end
+
+						return
+					end
+					
+					local IT, IN = model:GetAttribute("InteractionType"), model:GetAttribute("ItemName")
+					if IT and IN and rstorage.Interactions:FindFirstChild(IT, true) and not rstorage.Interactions:FindFirstChild(IN, true) and IT ~= IN and not model:GetAttribute("Price") then
+						print("IS SPECIAL", model:GetFullName())
+						insert(tables.SpecialItems, v)
+					end
 				end
 			end
 		elseif pn == "Highlight" and p.Parent.Name:match("Elevator") then
@@ -2601,7 +2692,7 @@ local function onInstance(v : Instance, alreadyExisted)
 			nodeMonsterSpawned:Fire(p)
 		end
 	elseif c == "Sound" then
-		if n == "LeverPull" and p:IsA("BasePart") then
+		if n == "LeverPull" and p:IsA("BasePart") and p.Parent.Parent.Parent.Parent ~= roomsFolder then
 			insert(tables.Switches, p.Parent)
 		elseif n == "KeycardUnlock" and pc == "Part" and pn == "Main" then
 			insert(tables.Bruteforceables, p)
