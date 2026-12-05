@@ -694,7 +694,7 @@ local function startGame(gameExpected)
 		local hold = max(0, num(bridge[12], 0.1))
 		local randomHold = max(0, num(bridge[13], 0))
 		
-		bridge[26] = floor(hitOffset * 1000)
+		bridge[26] = floor(hitOffset)
 
 		refreshInputDispatch()
 		refreshRate(now, lanes)
