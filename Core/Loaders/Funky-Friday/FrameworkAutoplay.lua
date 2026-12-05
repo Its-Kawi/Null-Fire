@@ -55,6 +55,7 @@ local defaults = {
 	[20] = false,				-- [READ] Perfect timings value
 	[21] = false,				-- [READ] Maximum score per hit
 	[22] = false,				-- [READ] Never miss
+	[23] = true,				-- [READ] Use Framework
 }
 
 for i, v in defaults do
@@ -284,6 +285,10 @@ end
 
 local defaultRoller = makeRoller()
 local function argHook(args)
+	if not bridge[23] then
+		return args
+	end
+	
 	local rolled = defaultRoller()
 
 	if bridge[19] then
@@ -726,11 +731,6 @@ local function startGame(gameExpected)
 			pending = { }
 		end
 
-		if not bridge[6] or type(bridge[2]) ~= "boolean" then
-			releaseAll(f, lanes)
-			return
-		end
-
 		if songTime <= 0.01 then return end
 
 		local unfair = bridge[17]
@@ -761,15 +761,17 @@ local function startGame(gameExpected)
 
 				ready = index >= 1
 				
-				activePress(f, lane, pressTime)
-				recordHit(lane, pressTime)
+				if not bridge[6] or type(bridge[2]) ~= "boolean" or not bridge[23] then
+					activePress(f, lane, pressTime)
+					recordHit(lane, pressTime)
 
-				local duration = max(0, note[3] + (hold * rate) + (randomHold > 0 and ((random() * 1.25) - 0.25) * randomHold * rate or 0)) / rate
-				if duration < 0.001 then
-					releaseLane(f, lane, pressTime)
-					laneStates[lane] = false
-				else
-					laneStates[lane] = pressTime + duration
+					local duration = max(0, note[3] + (hold * rate) + (randomHold > 0 and ((random() * 1.25) - 0.25) * randomHold * rate or 0)) / rate
+					if duration < 0.001 then
+						releaseLane(f, lane, pressTime)
+						laneStates[lane] = false
+					else
+						laneStates[lane] = pressTime + duration
+					end
 				end
 
 				index += 1
