@@ -3,7 +3,7 @@
 -- By Kawi
 
 local settings = {
-	Version = "2.18 [beta v3]", -- autoplayer version
+	Version = "2.18 [beta v4]", -- autoplayer version
 
 	Author = {
 		DiscordServer = "https://discord.gg/4bexJD6WVT",
@@ -16,7 +16,8 @@ local settings = {
 
 	SVEnabled = false,
 	PressKeyMode = false,
-
+	
+	UseFramework = true, -- when true, it tries to connect to the framework
 	IsFrameworkConnected = false, -- read only
 	Unfair = 0, -- 'time travel', in seconds, positive only | can be buggy
 	ScoreGenerator = 0, -- generates score out of thin air
@@ -107,6 +108,9 @@ local settings = {
 		["Boss Fights"] = 2
 	}
 }
+
+local canUseFramework = getfenv().create_comm_channel and getfenv().get_comm_channel and getfenv().run_on_actor and true
+settings.CanUseFramework = canUseFramework
 
 local global = getfenv().getgenv and getfenv().getgenv() or _G
 local key = "FFAutoPlayLib"
@@ -285,10 +289,13 @@ local mode = false
 local kbs = { }
 local KPS = 0
 
-local bridge if run_on_actor then
+local bridge if canUseFramework then
 	spawn(function()
 		local actor = plr:WaitForChild("PlayerScripts"):WaitForChild("ClientActor")
 		local actorBridge = util:ActorBridge()
+		
+		while not settings.UseFramework do wait() end
+		
 		local conn = actorBridge.new(actor)
 
 		spawn(run_on_actor, actor, (util:HttpGetAsync(GITHUB .. "Null-Fire/refs/heads/main/Core/Loaders/Funky-Friday/FrameworkAutoplay.lua")), conn.ID) -- this will be the code that gonna be ran under an actor
@@ -872,21 +879,21 @@ local function getMySide()
 end
 
 local su, si = pcall(getMySide)
-if su then
+if su and si then
 	side = si
 end
 
 spawn(function()
 	while true do
 		su, si = pcall(getMySide)
-		if su then
-			wait(5)
+		if su and si then
+			wait(1)
 
 			if not settings.Playing then
 				side = si
 			end
 		else
-			wait(1)
+			wait(0.1)
 		end
 	end
 end)
@@ -1708,6 +1715,11 @@ songStarted:Connect(function(sharedData)
 				end
 			end
 		end
+	end)
+	
+	spawn(function()
+		wait(5)
+		sideSet = true
 	end)
 
 	local working = true
