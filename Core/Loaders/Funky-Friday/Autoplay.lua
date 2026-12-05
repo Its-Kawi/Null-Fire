@@ -329,7 +329,7 @@ local bridge if canUseFramework then
 
 		local conn = actorBridge.new(actor)
 
-		spawn(run_on_actor, actor, (util:HttpGetAsync(GITHUB .. "Null-Fire/refs/heads/main/Core/Loaders/Funky-Friday/FrameworkAutoplay.lua")), conn.ID) -- this will be the code that gonna be ran under an actor
+		spawn(run_on_actor, actor, (util:HttpGet(GITHUB .. "Null-Fire/refs/heads/main/Core/Loaders/Funky-Friday/FrameworkAutoplay.lua")), conn.ID) -- this will be the code that gonna be ran under an actor
 
 		local br = actorBridge.newSyncedTable(conn, {
 			[0] = false,				-- [POST] Failed
