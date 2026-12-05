@@ -16,7 +16,7 @@ local settings = {
 
 	SVEnabled = false,
 	PressKeyMode = false,
-	
+
 	UseFramework = true, -- when true, it tries to connect to the framework
 	IsFrameworkConnected = false, -- read only
 	Unfair = 0, -- 'time travel', in seconds, positive only | can be buggy
@@ -293,9 +293,9 @@ local bridge if canUseFramework then
 	spawn(function()
 		local actor = plr:WaitForChild("PlayerScripts"):WaitForChild("ClientActor")
 		local actorBridge = util:ActorBridge()
-		
-		while not settings.UseFramework do wait() end
-		
+
+		while not settings.UseFramework do wait(0.1) end
+
 		local conn = actorBridge.new(actor)
 
 		spawn(run_on_actor, actor, (util:HttpGetAsync(GITHUB .. "Null-Fire/refs/heads/main/Core/Loaders/Funky-Friday/FrameworkAutoplay.lua")), conn.ID) -- this will be the code that gonna be ran under an actor
@@ -325,6 +325,7 @@ local bridge if canUseFramework then
 			[20] = false,				-- [READ] Perfect timings value
 			[21] = false,				-- [READ] Maximum score per hit
 			[22] = false,				-- [READ] Never miss
+			[23] = true,				-- [READ] Use Framework
 		})
 
 		while not br[1] and not br[0] do wait() end
@@ -375,6 +376,7 @@ local bridge if canUseFramework then
 			bridge[20] = settings.PerfectTimings
 			bridge[21] = settings.MaximumScore
 			bridge[22] = settings.NeverMiss
+			bridge[23] = settings.UseFramework
 		end
 	end)
 end
@@ -461,7 +463,7 @@ local function getUnrepeated(data)
 
 	local sortedIndices = { }
 	for i = 1, n do sortedIndices[i] = i end
-	
+
 	local function sortF(a, b)
 		if #a == #b then
 			return a < b
@@ -591,11 +593,11 @@ local function refreshKbs()
 			bridge[9][i] = k
 		end
 	end
-	
+
 	if bridge then
 		bridge[9] = bridge[9]
 	end
-	
+
 	print(game:GetService("HttpService"):JSONEncode(kbs))
 
 	wait()
@@ -1108,17 +1110,17 @@ local keybindConversionTable = {
 local function labelS1(laneNum, label, cons)
 	local textL = label:WaitForChild("Text", 10)
 	if not textL then return end
-	
+
 	kbVals[laneNum] = kbVals[laneNum] or { }
 	local myIdx = #kbVals[laneNum] + 1
-	
+
 	if textL.Text:gsub("\n\r\f\t \0", "") ~= "" then
 		kbVals[laneNum][myIdx] = textL.Text
 	end
 
 	cons[#cons + 1] = textL:GetPropertyChangedSignal("Text"):Connect(function()
 		if textL.TextTransparency >= 0.95 or textL.Text:gsub("\n\r\f\t \0", "") == "" then return end
-		
+
 		kbVals[laneNum][myIdx] = textL.Text
 		refreshKbs()
 	end)
@@ -1716,7 +1718,7 @@ songStarted:Connect(function(sharedData)
 			end
 		end
 	end)
-	
+
 	spawn(function()
 		wait(5)
 		sideSet = true
