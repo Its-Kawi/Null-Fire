@@ -3,7 +3,7 @@
 -- By Kawi
 
 local settings = {
-	Version = "2.18", -- autoplayer version
+	Version = "2.18 [beta]", -- autoplayer version
 
 	Author = {
 		DiscordServer = "https://discord.gg/4bexJD6WVT",
